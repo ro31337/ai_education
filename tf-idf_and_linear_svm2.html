@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TF-IDF + Linear SVM Training</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            overflow: hidden;
+            background: #0a0a12;
+            color: #fff;
+            font-family: 'SF Mono', 'Consolas', monospace;
+        }
+
+        #mainCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .panel {
+            position: absolute;
+            background: rgba(15, 15, 25, 0.95);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-title .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        /* Top Left - Controls */
+        .controls-panel {
+            left: 20px;
+            top: 20px;
+            width: 280px;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+
+        .control-row label {
+            color: #888;
+        }
+
+        .control-row input[type="range"] {
+            width: 100px;
+            height: 6px;
+            -webkit-appearance: none;
+            background: #333;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .control-row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: linear-gradient(135deg, #06b6d4, #8b5cf6);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .control-row .value {
+            width: 50px;
+            text-align: right;
+            color: #06b6d4;
+            font-weight: 600;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #06b6d4, #8b5cf6);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: #aaa;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.15);
+            color: #fff;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* Top Right - Status */
+        .status-panel {
+            right: 20px;
+            top: 20px;
+            width: 300px;
+            text-align: center;
+        }
+
+        .status-phase {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #06b6d4, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-desc {
+            font-size: 13px;
+            color: #888;
+            margin-bottom: 16px;
+            min-height: 40px;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #06b6d4, #8b5cf6);
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        .progress-text {
+            font-size: 11px;
+            color: #666;
+        }
+
+        /* Bottom Left - Graphs */
+        .graphs-panel {
+            left: 20px;
+            bottom: 20px;
+            width: 400px;
+        }
+
+        .graph-container {
+            display: flex;
+            gap: 16px;
+        }
+
+        .graph {
+            flex: 1;
+        }
+
+        .graph-title {
+            font-size: 11px;
+            color: #666;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .graph-title .current {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .graph-canvas {
+            width: 100%;
+            height: 80px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+        }
+
+        /* Bottom Right - Legend */
+        .legend-panel {
+            right: 20px;
+            bottom: 20px;
+            width: 200px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+        }
+
+        .legend-color.ai { background: linear-gradient(135deg, #f472b6, #ec4899); }
+        .legend-color.normal { background: linear-gradient(135deg, #22c55e, #10b981); }
+        .legend-color.sv {
+            background: transparent;
+            border: 3px solid #8b5cf6;
+        }
+
+        .stats {
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            font-size: 11px;
+            color: #666;
+        }
+
+        .stats div {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .stats .value {
+            color: #888;
+        }
+
+        /* Vocabulary display */
+        .vocab-container {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 18, 0.95);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 20px;
+            max-width: 700px;
+            width: 90%;
+            max-height: 400px;
+            overflow: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .vocab-container.visible {
+            opacity: 1;
+        }
+
+        .vocab-title {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #06b6d4;
+            text-align: center;
+        }
+
+        .vocab-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            max-height: 320px;
+            overflow: hidden;
+        }
+
+        .vocab-word {
+            padding: 6px 12px;
+            background: rgba(6, 182, 212, 0.15);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            border-radius: 6px;
+            font-size: 12px;
+            color: #06b6d4;
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.2s;
+        }
+
+        .vocab-word.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .vocab-word.new {
+            background: rgba(6, 182, 212, 0.4);
+            border-color: #06b6d4;
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+        }
+
+        /* IDF weights display */
+        .idf-container {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 18, 0.95);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 20px;
+            max-width: 800px;
+            width: 90%;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .idf-container.visible {
+            opacity: 1;
+        }
+
+        .idf-title {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #8b5cf6;
+            text-align: center;
+        }
+
+        .idf-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .idf-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 8px 10px;
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 8px;
+            min-width: 60px;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s;
+        }
+
+        .idf-item.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .idf-word {
+            font-size: 11px;
+            color: #aaa;
+            margin-bottom: 4px;
+        }
+
+        .idf-value {
+            font-size: 13px;
+            font-weight: 700;
+            color: #8b5cf6;
+        }
+
+        .idf-bar {
+            width: 100%;
+            height: 4px;
+            background: rgba(139, 92, 246, 0.2);
+            border-radius: 2px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+
+        .idf-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #8b5cf6, #06b6d4);
+            border-radius: 2px;
+            transition: width 0.3s;
+        }
+
+        /* Top center - Step info (doesn't block view) */
+        .step-display {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+            background: rgba(10, 10, 18, 0.9);
+            padding: 16px 32px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .step-display.visible {
+            opacity: 1;
+        }
+
+        .step-display .step-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #06b6d4, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .step-display .step-content {
+            font-size: 12px;
+            color: #888;
+            max-width: 500px;
+            line-height: 1.5;
+        }
+
+        /* Next button - at bottom */
+        .next-btn-container {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 100;
+        }
+
+        .next-btn-container.visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .next-btn {
+            padding: 16px 48px;
+            font-size: 16px;
+            font-weight: 700;
+            font-family: inherit;
+            color: #fff;
+            background: linear-gradient(135deg, #06b6d4, #8b5cf6);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 20px rgba(139, 92, 246, 0.4);
+        }
+
+        .next-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 30px rgba(139, 92, 246, 0.6);
+        }
+
+        .next-btn:active {
+            transform: translateY(0);
+        }
+
+        .step-hint {
+            margin-top: 12px;
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="mainCanvas"></canvas>
+
+    <!-- Controls Panel -->
+    <div class="panel controls-panel">
+        <div class="panel-title">
+            <div class="dot" style="background: #8b5cf6;"></div>
+            Controls
+        </div>
+
+        <div class="control-row">
+            <label>Animation Speed</label>
+            <input type="range" id="speed" min="0.2" max="3" step="0.1" value="0.8">
+            <span class="value" id="speed-val">0.8x</span>
+        </div>
+
+        <div class="control-row">
+            <label>Learning Rate</label>
+            <input type="range" id="lr" min="0.001" max="0.05" step="0.001" value="0.005">
+            <span class="value" id="lr-val">0.005</span>
+        </div>
+
+        <div class="control-row">
+            <label>Documents</label>
+            <input type="range" id="numDocs" min="10" max="50" step="2" value="24">
+            <span class="value" id="numDocs-val">24</span>
+        </div>
+
+        <div class="btn-row">
+            <button class="btn btn-primary" id="startBtn">Start Training</button>
+        </div>
+        <div class="btn-row">
+            <button class="btn btn-secondary" id="pauseBtn" disabled>Pause</button>
+            <button class="btn btn-secondary" id="resetBtn">Reset</button>
+        </div>
+    </div>
+
+    <!-- Status Panel -->
+    <div class="panel status-panel">
+        <div class="status-phase" id="statusPhase">Ready</div>
+        <div class="status-desc" id="statusDesc">Click "Start Training" to begin the visualization</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+        <div class="progress-text" id="progressText">Waiting...</div>
+    </div>
+
+    <!-- Graphs Panel -->
+    <div class="panel graphs-panel">
+        <div class="panel-title">
+            <div class="dot" style="background: #f472b6;"></div>
+            Training Metrics
+        </div>
+        <div class="graph-container">
+            <div class="graph">
+                <div class="graph-title">
+                    <span>Hinge Loss</span>
+                    <span class="current" id="lossValue">—</span>
+                </div>
+                <canvas class="graph-canvas" id="lossCanvas"></canvas>
+            </div>
+            <div class="graph">
+                <div class="graph-title">
+                    <span>Accuracy</span>
+                    <span class="current" id="accValue">—</span>
+                </div>
+                <canvas class="graph-canvas" id="accCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Legend Panel -->
+    <div class="panel legend-panel">
+        <div class="panel-title">
+            <div class="dot" style="background: #22c55e;"></div>
+            Legend
+        </div>
+        <div class="legend-item">
+            <div class="legend-color ai"></div>
+            <span>AI Tool (class +1)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color normal"></div>
+            <span>Normal Site (class -1)</span>
+        </div>
+        <div class="legend-item">
+            <div class="legend-color sv"></div>
+            <span>Support Vector</span>
+        </div>
+        <div class="stats">
+            <div><span>Documents:</span><span class="value" id="statDocs">0</span></div>
+            <div><span>Vocabulary:</span><span class="value" id="statVocab">0</span></div>
+            <div><span>Support Vectors:</span><span class="value" id="statSVs">0</span></div>
+            <div><span>Epoch:</span><span class="value" id="statEpoch">0 / 0</span></div>
+        </div>
+    </div>
+
+    <!-- Vocabulary Display -->
+    <div class="vocab-container" id="vocabContainer">
+        <div class="vocab-title">Building Vocabulary</div>
+        <div class="vocab-grid" id="vocabGrid"></div>
+    </div>
+
+    <!-- IDF Display -->
+    <div class="idf-container" id="idfContainer">
+        <div class="idf-title">IDF Weights (Inverse Document Frequency)</div>
+        <div class="idf-grid" id="idfGrid"></div>
+    </div>
+
+    <!-- Step Display -->
+    <div class="step-display" id="stepDisplay">
+        <div class="step-title" id="stepTitle"></div>
+        <div class="step-content" id="stepContent"></div>
+    </div>
+
+    <!-- Next Button -->
+    <div class="next-btn-container" id="nextBtnContainer">
+        <button class="next-btn" id="nextBtn">Continue →</button>
+        <div class="step-hint" id="stepHint">Click to proceed to next step</div>
+    </div>
+
+    <script>
+    // ═══════════════════════════════════════════════════════════════
+    // CORPUS
+    // ═══════════════════════════════════════════════════════════════
+
+    const AI_CORPUS = [
+        "chat gpt ai assistant conversation prompt response online",
+        "claude anthropic ai model language understanding text",
+        "midjourney ai image generation artistic creation tools",
+        "stable diffusion generate images prompt text service",
+        "copilot github ai code assistant developer tools",
+        "gemini google ai chatbot multimodal assistant search",
+        "dalle openai image generation creative art platform",
+        "llama meta ai open source language model research",
+        "chatbot conversation assistant dialogue support help",
+        "neural network deep learning training model data",
+        "transformer attention mechanism language processing text",
+        "prompt engineering optimization ai conversation tools",
+        "machine learning algorithm prediction training data",
+        "ai writing assistant content generation tools help",
+        "voice assistant ai speech recognition technology"
+    ];
+
+    const NORMAL_CORPUS = [
+        "online shopping cart checkout purchase products store",
+        "news articles breaking headlines journalism today media",
+        "weather forecast temperature climate conditions report",
+        "recipe cooking ingredients kitchen preparation food",
+        "travel booking flights hotels vacation trip planning",
+        "sports scores games teams standings championship news",
+        "movie reviews ratings cinema entertainment film media",
+        "music streaming playlist songs albums artists platform",
+        "social media posts photos friends networking online",
+        "email inbox messages correspondence communication tools",
+        "banking account payment transfer transaction service",
+        "fitness workout exercise health wellness gym training",
+        "education courses university academic learning online",
+        "blog articles writing content publication platform",
+        "customer support help center service assistance tools"
+    ];
+
+    // ═══════════════════════════════════════════════════════════════
+    // STATE
+    // ═══════════════════════════════════════════════════════════════
+
+    const CONFIG = {
+        speed: 0.8,
+        lr: 0.005,  // Lower learning rate for gradual improvement
+        numDocs: 24,
+        epochs: 80,
+        noise: 0.15  // Noise level to make task harder
+    };
+
+    let docs = [], vocab = [], tfidf = [], labels = [];
+    let W = [], b = 0, svIndices = [];
+    let idfWeights = [];
+
+    let phase = 'idle';
+    let phaseProgress = 0;
+    let epoch = 0;
+    let lossHistory = [], accHistory = [];
+
+    let running = false, paused = false;
+    let waitingForNext = false;
+    let nextClicked = false;
+    let showMatrix = false;
+
+    // 3D Camera
+    let camRx = 0.3, camRy = -0.5, camZ = 400;
+    let targetRx = 0.3, targetRy = -0.5, targetZ = 400;
+    let dragging = false, lastMouse = null;
+    let hovered = null;
+
+    // Animation
+    let animTime = 0;
+    let planeAngle = 0;
+    let targetPlaneAngle = 0;
+    let planeOffset = 0;
+    let targetPlaneOffset = 0;
+
+    // ═══════════════════════════════════════════════════════════════
+    // CANVAS SETUP
+    // ═══════════════════════════════════════════════════════════════
+
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.onresize = resize;
+    resize();
+
+    // Graph canvases
+    const lossCanvas = document.getElementById('lossCanvas');
+    const accCanvas = document.getElementById('accCanvas');
+    const lossCtx = lossCanvas.getContext('2d');
+    const accCtx = accCanvas.getContext('2d');
+
+    function resizeGraphs() {
+        const rect = lossCanvas.getBoundingClientRect();
+        lossCanvas.width = rect.width * 2;
+        lossCanvas.height = rect.height * 2;
+        accCanvas.width = rect.width * 2;
+        accCanvas.height = rect.height * 2;
+    }
+    setTimeout(resizeGraphs, 100);
+
+    // ═══════════════════════════════════════════════════════════════
+    // UI BINDINGS
+    // ═══════════════════════════════════════════════════════════════
+
+    document.getElementById('speed').oninput = (e) => {
+        CONFIG.speed = parseFloat(e.target.value);
+        document.getElementById('speed-val').textContent = CONFIG.speed.toFixed(1) + 'x';
+    };
+
+    document.getElementById('lr').oninput = (e) => {
+        CONFIG.lr = parseFloat(e.target.value);
+        document.getElementById('lr-val').textContent = CONFIG.lr.toFixed(3);
+    };
+
+    document.getElementById('numDocs').oninput = (e) => {
+        CONFIG.numDocs = parseInt(e.target.value);
+        document.getElementById('numDocs-val').textContent = CONFIG.numDocs;
+    };
+
+    document.getElementById('startBtn').onclick = startTraining;
+    document.getElementById('pauseBtn').onclick = togglePause;
+    document.getElementById('resetBtn').onclick = reset;
+    document.getElementById('nextBtn').onclick = () => {
+        nextClicked = true;
+    };
+
+    // Mouse controls
+    canvas.onmousedown = (e) => {
+        if (e.button === 0) {
+            dragging = true;
+            lastMouse = [e.clientX, e.clientY];
+        }
+    };
+
+    window.onmousemove = (e) => {
+        if (dragging && lastMouse) {
+            targetRy -= (e.clientX - lastMouse[0]) * 0.005;
+            targetRx += (e.clientY - lastMouse[1]) * 0.005;
+            targetRx = Math.max(-1.2, Math.min(1.2, targetRx));
+            lastMouse = [e.clientX, e.clientY];
+        } else {
+            checkHover(e.clientX, e.clientY);
+        }
+    };
+
+    window.onmouseup = () => { dragging = false; };
+
+    canvas.onwheel = (e) => {
+        targetZ *= e.deltaY > 0 ? 1.1 : 0.9;
+        targetZ = Math.max(150, Math.min(800, targetZ));
+        e.preventDefault();
+    };
+
+    // ═══════════════════════════════════════════════════════════════
+    // TF-IDF
+    // ═══════════════════════════════════════════════════════════════
+
+    function tokenize(text) {
+        return text.toLowerCase().split(/\s+/).filter(w => w.length > 2);
+    }
+
+    function buildVocabulary(documents) {
+        const set = new Set();
+        documents.forEach(d => tokenize(d).forEach(w => set.add(w)));
+        return Array.from(set).sort();
+    }
+
+    function computeIDF(documents, vocabulary) {
+        const N = documents.length;
+        return vocabulary.map(word => {
+            let count = documents.filter(d => tokenize(d).includes(word)).length;
+            return Math.log((N + 1) / (count + 1)) + 1;
+        });
+    }
+
+    function computeTFIDFVector(doc, vocabulary, idf, addNoise = false) {
+        const tokens = tokenize(doc);
+        const tf = vocabulary.map(w => {
+            const count = tokens.filter(t => t === w).length;
+            return count / tokens.length;
+        });
+        let vec = tf.map((t, i) => t * idf[i]);
+
+        // Add noise to make classification harder
+        if (addNoise && CONFIG.noise > 0) {
+            vec = vec.map(v => {
+                const noise = (Math.random() - 0.5) * CONFIG.noise;
+                return Math.max(0, v + noise);
+            });
+        }
+
+        const norm = Math.sqrt(vec.reduce((s, v) => s + v * v, 0)) || 1;
+        return vec.map(v => v / norm);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // SVM
+    // ═══════════════════════════════════════════════════════════════
+
+    function initSVM(dim) {
+        // Start with near-zero weights (bad initial state)
+        W = new Array(dim).fill(0).map(() => (Math.random() - 0.5) * 0.01);
+        b = 0;
+
+        // Start with obviously wrong random plane orientation
+        targetPlaneAngle = (Math.random() - 0.5) * Math.PI * 1.5; // More extreme angle
+        targetPlaneOffset = (Math.random() - 0.5) * 80; // More offset
+        planeAngle = targetPlaneAngle; // Instant snap to start position
+        planeOffset = targetPlaneOffset;
+    }
+
+    function svmPredict(x) {
+        return W.reduce((s, w, i) => s + w * x[i], b);
+    }
+
+    function svmTrainEpoch() {
+        let loss = 0, correct = 0;
+        const indices = tfidf.map((_, i) => i).sort(() => Math.random() - 0.5);
+
+        indices.forEach(i => {
+            const score = svmPredict(tfidf[i]);
+            const y = labels[i];
+            const margin = y * score;
+
+            // Stronger regularization = slower convergence
+            const reg = 0.01;
+
+            if (margin < 1) {
+                loss += 1 - margin;
+                for (let j = 0; j < W.length; j++) {
+                    W[j] += CONFIG.lr * (y * tfidf[i][j] - reg * W[j]);
+                }
+                b += CONFIG.lr * y * 0.5; // Slower bias update
+            } else {
+                for (let j = 0; j < W.length; j++) {
+                    W[j] -= CONFIG.lr * reg * W[j];
+                }
+            }
+
+            if ((score >= 0) === (y === 1)) correct++;
+        });
+
+        // Update plane orientation based on weights
+        // Plane orientation converges as weights get trained
+        let wx = 0, wz = 0, wMag = 0;
+        for (let i = 0; i < Math.min(W.length, 30); i++) {
+            wx += W[i] * Math.cos(i * 2.4);
+            wz += W[i] * Math.sin(i * 3.9);
+            wMag += W[i] * W[i];
+        }
+        wMag = Math.sqrt(wMag);
+
+        // As training progresses, plane rotates to correct orientation
+        // The "correct" orientation is where plane separates the classes
+        targetPlaneAngle = Math.atan2(wz, wx);
+        targetPlaneOffset = b * 50; // Bias determines offset from center
+
+        return { loss: loss / tfidf.length, acc: correct / tfidf.length };
+    }
+
+    function findSupportVectors() {
+        svIndices = [];
+        tfidf.forEach((x, i) => {
+            const margin = Math.abs(svmPredict(x));
+            if (margin < 1.5) svIndices.push(i);
+        });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // 3D PROJECTION
+    // ═══════════════════════════════════════════════════════════════
+
+    function docTo3D(idx) {
+        const v = tfidf[idx];
+        if (!v) return { x: 0, y: 0, z: 0 };
+
+        let x = 0, y = 0, z = 0;
+        for (let i = 0; i < Math.min(v.length, 50); i++) {
+            const a1 = (i * 2.4) % (Math.PI * 2);
+            const a2 = (i * 3.9) % (Math.PI * 2);
+            x += v[i] * Math.cos(a1) * 1.5;
+            y += v[i] * Math.sin(a1) * Math.cos(a2) * 1.5;
+            z += v[i] * Math.sin(a2) * 1.5;
+        }
+
+        // Separate by SVM score
+        if (W.length > 0) {
+            const score = svmPredict(v);
+            z += score * 0.3;
+        }
+
+        return { x: x * 150, y: y * 150, z: z * 150 };
+    }
+
+    function project(x, y, z) {
+        // Rotate
+        const cosRy = Math.cos(camRy), sinRy = Math.sin(camRy);
+        const cosRx = Math.cos(camRx), sinRx = Math.sin(camRx);
+
+        let x1 = x * cosRy - z * sinRy;
+        let z1 = x * sinRy + z * cosRy;
+        let y1 = y * cosRx - z1 * sinRx;
+        let z2 = y * sinRx + z1 * cosRx;
+
+        // Perspective
+        const scale = camZ / (camZ + z2);
+        const px = canvas.width / 2 + x1 * scale;
+        const py = canvas.height / 2 + y1 * scale;
+
+        return { x: px, y: py, z: z2, scale };
+    }
+
+    function checkHover(mx, my) {
+        hovered = null;
+        if (tfidf.length === 0) return;
+
+        for (let i = 0; i < docs.length; i++) {
+            const pos = docTo3D(i);
+            const proj = project(pos.x, pos.y, pos.z);
+            if (Math.hypot(mx - proj.x, my - proj.y) < 20 * proj.scale) {
+                hovered = i;
+                return;
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // TRAINING FLOW
+    // ═══════════════════════════════════════════════════════════════
+
+    function init() {
+        docs = [];
+        labels = [];
+        tfidf = [];
+        W = [];
+        b = 0;
+        svIndices = [];
+        lossHistory = [];
+        accHistory = [];
+        epoch = 0;
+        phase = 'idle';
+        phaseProgress = 0;
+
+        updateUI();
+    }
+
+    async function startTraining() {
+        if (running) return;
+        running = true;
+        paused = false;
+
+        document.getElementById('startBtn').disabled = true;
+        document.getElementById('pauseBtn').disabled = false;
+
+        // Initialize documents
+        docs = [];
+        labels = [];
+        const n = CONFIG.numDocs / 2;
+
+        for (let i = 0; i < n; i++) {
+            docs.push(AI_CORPUS[i % AI_CORPUS.length]);
+            labels.push(1);
+        }
+        for (let i = 0; i < n; i++) {
+            docs.push(NORMAL_CORPUS[i % NORMAL_CORPUS.length]);
+            labels.push(-1);
+        }
+
+        // Shuffle
+        const idx = docs.map((_, i) => i).sort(() => Math.random() - 0.5);
+        docs = idx.map(i => docs[i]);
+        labels = idx.map(i => labels[i]);
+
+        updateStats();
+
+        // ═══════════════════════════════════════════════════════════
+        // STEP 1: Build vocabulary
+        // ═══════════════════════════════════════════════════════════
+        phase = 'vocab';
+        showStep('Step 1: Building Vocabulary', 'Collecting unique words from all documents. Each document is tokenized into individual words.');
+        await delay(1000 / CONFIG.speed);
+        hideStep();
+
+        // Show vocabulary container
+        const vocabContainer = document.getElementById('vocabContainer');
+        const vocabGrid = document.getElementById('vocabGrid');
+        vocabGrid.innerHTML = '';
+        vocabContainer.classList.add('visible');
+
+        vocab = [];
+        const allWords = new Set();
+        const wordElements = new Map();
+
+        for (let i = 0; i < docs.length; i++) {
+            while (paused) await delay(50);
+            if (!running) return;
+
+            const docWords = tokenize(docs[i]);
+            const newWords = [];
+
+            docWords.forEach(w => {
+                if (!allWords.has(w)) {
+                    allWords.add(w);
+                    newWords.push(w);
+                }
+            });
+
+            // Add new words to grid with animation
+            for (const word of newWords) {
+                const wordEl = document.createElement('span');
+                wordEl.className = 'vocab-word';
+                wordEl.textContent = word;
+                vocabGrid.appendChild(wordEl);
+                wordElements.set(word, wordEl);
+
+                // Animate appearance
+                await delay(30 / CONFIG.speed);
+                wordEl.classList.add('visible', 'new');
+
+                // Remove "new" highlight after a moment
+                setTimeout(() => wordEl.classList.remove('new'), 300);
+            }
+
+            vocab = Array.from(allWords).sort();
+            phaseProgress = (i + 1) / docs.length;
+            updateUI();
+            await delay(100 / CONFIG.speed);
+        }
+
+        await delay(500 / CONFIG.speed);
+        vocabContainer.classList.remove('visible');
+
+        updateStats();
+        showStep('Step 1 Complete!', `Found ${vocab.length} unique terms across ${docs.length} documents.`);
+        await waitForNext();
+        if (!running) return;
+
+        // ═══════════════════════════════════════════════════════════
+        // STEP 2: Compute IDF
+        // ═══════════════════════════════════════════════════════════
+        phase = 'idf';
+        showStep('Step 2: Computing IDF', 'IDF = log(N / df). Words that appear in fewer documents get higher weights.');
+        await delay(1000 / CONFIG.speed);
+        hideStep();
+
+        idfWeights = computeIDF(docs, vocab);
+
+        // Show IDF container with top weighted words
+        const idfContainer = document.getElementById('idfContainer');
+        const idfGrid = document.getElementById('idfGrid');
+        idfGrid.innerHTML = '';
+        idfContainer.classList.add('visible');
+
+        // Get top IDF words (sorted by weight)
+        const idfPairs = vocab.map((w, i) => ({ word: w, idf: idfWeights[i] }))
+            .sort((a, b) => b.idf - a.idf)
+            .slice(0, 24); // Show top 24
+
+        const maxIdf = Math.max(...idfPairs.map(p => p.idf));
+        const minIdf = Math.min(...idfPairs.map(p => p.idf));
+
+        // Create IDF items
+        for (let i = 0; i < idfPairs.length; i++) {
+            while (paused) await delay(50);
+            if (!running) return;
+
+            const { word, idf } = idfPairs[i];
+            const normalizedIdf = (idf - minIdf) / (maxIdf - minIdf);
+
+            const itemEl = document.createElement('div');
+            itemEl.className = 'idf-item';
+            itemEl.innerHTML = `
+                <span class="idf-word">${word}</span>
+                <span class="idf-value">${idf.toFixed(2)}</span>
+                <div class="idf-bar">
+                    <div class="idf-bar-fill" style="width: 0%"></div>
+                </div>
+            `;
+            idfGrid.appendChild(itemEl);
+
+            await delay(50 / CONFIG.speed);
+            itemEl.classList.add('visible');
+
+            // Animate bar fill
+            const barFill = itemEl.querySelector('.idf-bar-fill');
+            setTimeout(() => {
+                barFill.style.width = (normalizedIdf * 100) + '%';
+            }, 50);
+
+            phaseProgress = (i + 1) / idfPairs.length;
+            updateUI();
+        }
+
+        await delay(800 / CONFIG.speed);
+        idfContainer.classList.remove('visible');
+
+        showStep('Step 2 Complete!', 'IDF weights calculated. Rare words now have higher importance scores.');
+        await waitForNext();
+        if (!running) return;
+
+        // ═══════════════════════════════════════════════════════════
+        // STEP 3: Compute TF-IDF vectors
+        // ═══════════════════════════════════════════════════════════
+        phase = 'tfidf';
+        showStep('Step 3: TF-IDF Vectorization', 'Converting each document to a numerical vector. TF-IDF = Term Frequency × Inverse Document Frequency');
+        await delay(1500 / CONFIG.speed);
+        hideStep();
+
+        showMatrix = true;
+        tfidf = [];
+
+        for (let i = 0; i < docs.length; i++) {
+            while (paused) await delay(50);
+            if (!running) return;
+
+            tfidf.push(computeTFIDFVector(docs[i], vocab, idfWeights, true)); // Add noise
+            phaseProgress = (i + 1) / docs.length;
+            updateUI();
+            await delay(100 / CONFIG.speed);
+        }
+
+        showMatrix = false; // Hide matrix before showing completion
+        await delay(200);
+        showStep('Step 3 Complete!', `All ${docs.length} documents converted to ${vocab.length}-dimensional vectors. Now we can see them as points in 3D space!`);
+        await waitForNext();
+        if (!running) return;
+
+        // ═══════════════════════════════════════════════════════════
+        // STEP 4: SVM Training
+        // ═══════════════════════════════════════════════════════════
+        phase = 'train';
+        showStep('Step 4: SVM Training', 'Watch the hyperplane adjust! It starts at a random angle and gradually rotates to separate the two classes.');
+        await delay(1500 / CONFIG.speed);
+        hideStep();
+
+        initSVM(vocab.length);
+        lossHistory = [];
+        accHistory = [];
+
+        for (epoch = 1; epoch <= CONFIG.epochs && running; epoch++) {
+            while (paused) await delay(50);
+            if (!running) return;
+
+            const result = svmTrainEpoch();
+            lossHistory.push(result.loss);
+            accHistory.push(result.acc);
+            findSupportVectors();
+
+            phaseProgress = epoch / CONFIG.epochs;
+            updateUI();
+            updateGraphs();
+            await delay(800 / CONFIG.speed); // 10x slower for 3D animation
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // DONE
+        // ═══════════════════════════════════════════════════════════
+        phase = 'done';
+        const finalAcc = (accHistory[accHistory.length - 1] * 100).toFixed(1);
+        showStep('Training Complete!', `Final accuracy: ${finalAcc}%. The SVM found ${svIndices.length} support vectors.`);
+        updateUI();
+
+        running = false;
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('pauseBtn').disabled = true;
+    }
+
+    function togglePause() {
+        paused = !paused;
+        document.getElementById('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
+    }
+
+    function reset() {
+        running = false;
+        paused = false;
+        nextClicked = true; // Release any waiting
+        showMatrix = false;
+        planeAngle = 0;
+        targetPlaneAngle = 0;
+        planeOffset = 0;
+        targetPlaneOffset = 0;
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('pauseBtn').disabled = true;
+        document.getElementById('pauseBtn').textContent = 'Pause';
+        document.getElementById('vocabContainer').classList.remove('visible');
+        document.getElementById('idfContainer').classList.remove('visible');
+        init();
+        hideStep();
+        hideNextButton();
+    }
+
+    function delay(ms) {
+        return new Promise(r => setTimeout(r, ms));
+    }
+
+    function showNextButton(hint = 'Click to proceed to next step') {
+        document.getElementById('stepHint').textContent = hint;
+        document.getElementById('nextBtnContainer').classList.add('visible');
+        waitingForNext = true;
+        nextClicked = false;
+    }
+
+    function hideNextButton() {
+        document.getElementById('nextBtnContainer').classList.remove('visible');
+        waitingForNext = false;
+    }
+
+    async function waitForNext() {
+        showNextButton();
+        while (!nextClicked && running) {
+            await delay(50);
+        }
+        hideNextButton();
+        await delay(300);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // UI UPDATES
+    // ═══════════════════════════════════════════════════════════════
+
+    function updateUI() {
+        // Status
+        const phaseNames = {
+            'idle': 'Ready',
+            'vocab': 'Building Vocabulary',
+            'idf': 'Computing IDF',
+            'tfidf': 'TF-IDF Vectorization',
+            'train': 'SVM Training',
+            'done': 'Complete!'
+        };
+
+        const phaseDescs = {
+            'idle': 'Click "Start Training" to begin',
+            'vocab': `Found ${vocab.length} unique terms...`,
+            'idf': 'Calculating inverse document frequency weights...',
+            'tfidf': `Vectorized ${tfidf.length} / ${docs.length} documents`,
+            'train': `Epoch ${epoch} / ${CONFIG.epochs}`,
+            'done': `Final accuracy: ${accHistory.length > 0 ? (accHistory[accHistory.length-1] * 100).toFixed(1) : 0}%`
+        };
+
+        document.getElementById('statusPhase').textContent = phaseNames[phase];
+        document.getElementById('statusDesc').textContent = phaseDescs[phase];
+        document.getElementById('progressFill').style.width = (phaseProgress * 100) + '%';
+        document.getElementById('progressText').textContent =
+            phase === 'idle' ? 'Waiting...' : `${Math.floor(phaseProgress * 100)}%`;
+    }
+
+    function updateStats() {
+        document.getElementById('statDocs').textContent = docs.length;
+        document.getElementById('statVocab').textContent = vocab.length;
+        document.getElementById('statSVs').textContent = svIndices.length;
+        document.getElementById('statEpoch').textContent = `${epoch} / ${CONFIG.epochs}`;
+    }
+
+    function showStep(title, content) {
+        document.getElementById('stepTitle').textContent = title;
+        document.getElementById('stepContent').textContent = content;
+        document.getElementById('stepDisplay').classList.add('visible');
+    }
+
+    function hideStep() {
+        document.getElementById('stepDisplay').classList.remove('visible');
+    }
+
+    function updateGraphs() {
+        // Loss graph
+        drawGraph(lossCtx, lossCanvas, lossHistory, '#f472b6', false);
+        document.getElementById('lossValue').textContent =
+            lossHistory.length > 0 ? lossHistory[lossHistory.length - 1].toFixed(3) : '—';
+
+        // Accuracy graph
+        drawGraph(accCtx, accCanvas, accHistory, '#22c55e', true);
+        document.getElementById('accValue').textContent =
+            accHistory.length > 0 ? (accHistory[accHistory.length - 1] * 100).toFixed(1) + '%' : '—';
+
+        updateStats();
+    }
+
+    function drawGraph(ctx, canvas, data, color, isPercent) {
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        if (data.length < 2) return;
+
+        let min = isPercent ? 0 : Math.min(...data);
+        let max = isPercent ? 1 : Math.max(...data);
+        const range = max - min || 1;
+
+        // Fill
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        data.forEach((v, i) => {
+            const x = (i / (data.length - 1)) * w;
+            const y = h - ((v - min) / range) * h;
+            ctx.lineTo(x, y);
+        });
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fillStyle = color + '20';
+        ctx.fill();
+
+        // Line
+        ctx.beginPath();
+        data.forEach((v, i) => {
+            const x = (i / (data.length - 1)) * w;
+            const y = h - ((v - min) / range) * h;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // RENDERING
+    // ═══════════════════════════════════════════════════════════════
+
+    function update() {
+        animTime += 16;
+
+        // Smooth camera
+        const t = 0.08;
+        camRx += (targetRx - camRx) * t;
+        camRy += (targetRy - camRy) * t;
+        camZ += (targetZ - camZ) * t;
+
+        // Smooth plane movement - visible transition between epochs
+        planeAngle += (targetPlaneAngle - planeAngle) * 0.15;
+        planeOffset += (targetPlaneOffset - planeOffset) * 0.15;
+
+        // Auto rotate
+        if (!dragging && (phase === 'train' || phase === 'done')) {
+            targetRy += 0.003;
+        }
+    }
+
+    function render() {
+        ctx.fillStyle = '#0a0a12';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw grid
+        drawGrid();
+
+        // Draw hyperplane if training
+        if ((phase === 'train' || phase === 'done') && W.length > 0) {
+            drawHyperplane();
+        }
+
+        // Draw document points (only after TF-IDF is computed)
+        if (tfidf.length > 0 && !showMatrix) {
+            drawPoints();
+        }
+
+        // Draw TF-IDF matrix during vectorization
+        if (showMatrix && tfidf.length > 0) {
+            drawTFIDFMatrix();
+        }
+
+        // Hover tooltip
+        if (hovered !== null) {
+            drawTooltip();
+        }
+    }
+
+    function drawGrid() {
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth = 1;
+
+        const gridSize = 200;
+        const step = 50;
+
+        for (let i = -gridSize; i <= gridSize; i += step) {
+            // X lines
+            let p1 = project(i, 0, -gridSize);
+            let p2 = project(i, 0, gridSize);
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+
+            // Z lines
+            p1 = project(-gridSize, 0, i);
+            p2 = project(gridSize, 0, i);
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.stroke();
+        }
+    }
+
+    function drawHyperplane() {
+        const size = 120;
+        const cos = Math.cos(planeAngle);
+        const sin = Math.sin(planeAngle);
+        const off = planeOffset;
+
+        // Transform corners based on plane angle
+        function transformPlanePoint(x, y, zOffset) {
+            const newX = x * cos - zOffset * sin;
+            const newZ = x * sin + zOffset * cos + off;
+            return project(newX, y, newZ);
+        }
+
+        const corners = [
+            transformPlanePoint(-size, -size, 0),
+            transformPlanePoint(size, -size, 0),
+            transformPlanePoint(size, size, 0),
+            transformPlanePoint(-size, size, 0)
+        ];
+
+        // Main plane
+        ctx.beginPath();
+        ctx.moveTo(corners[0].x, corners[0].y);
+        corners.forEach(c => ctx.lineTo(c.x, c.y));
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(139, 92, 246, 0.2)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Margin planes
+        const margin = 40;
+        [-1, 1].forEach(side => {
+            const mCorners = [
+                transformPlanePoint(-size, -size, side * margin),
+                transformPlanePoint(size, -size, side * margin),
+                transformPlanePoint(size, size, side * margin),
+                transformPlanePoint(-size, size, side * margin)
+            ];
+
+            ctx.beginPath();
+            ctx.moveTo(mCorners[0].x, mCorners[0].y);
+            mCorners.forEach(c => ctx.lineTo(c.x, c.y));
+            ctx.closePath();
+            ctx.strokeStyle = 'rgba(139, 92, 246, 0.25)';
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        });
+
+        // Draw lines from support vectors to plane during training
+        if (phase === 'train' && svIndices.length > 0) {
+            ctx.strokeStyle = 'rgba(139, 92, 246, 0.4)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+
+            svIndices.forEach(i => {
+                const pos = docTo3D(i);
+                const pointProj = project(pos.x, pos.y, pos.z);
+
+                // Project point onto plane
+                const score = svmPredict(tfidf[i]);
+                const planeZ = pos.z - score * 30;
+                const planeProj = project(pos.x, pos.y, planeZ);
+
+                ctx.beginPath();
+                ctx.moveTo(pointProj.x, pointProj.y);
+                ctx.lineTo(planeProj.x, planeProj.y);
+                ctx.stroke();
+            });
+
+            ctx.setLineDash([]);
+        }
+
+        // Show epoch and plane info during training
+        if (phase === 'train') {
+            const centerProj = project(0, -140, planeOffset);
+            ctx.fillStyle = 'rgba(139, 92, 246, 0.9)';
+            ctx.font = 'bold 14px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Epoch ${epoch}/${CONFIG.epochs}`, centerProj.x, centerProj.y);
+
+            ctx.fillStyle = 'rgba(139, 92, 246, 0.6)';
+            ctx.font = '12px monospace';
+            const angleDeg = (planeAngle * 180 / Math.PI).toFixed(1);
+            ctx.fillText(`Angle: ${angleDeg}°  Offset: ${planeOffset.toFixed(1)}`, centerProj.x, centerProj.y + 18);
+        }
+    }
+
+    function drawPoints() {
+        // Sort by z for proper depth ordering
+        const sortedIndices = docs.map((_, i) => i).sort((a, b) => {
+            const pa = docTo3D(a), pb = docTo3D(b);
+            const projA = project(pa.x, pa.y, pa.z);
+            const projB = project(pb.x, pb.y, pb.z);
+            return projB.z - projA.z;
+        });
+
+        sortedIndices.forEach(i => {
+            const pos = docTo3D(i);
+            const proj = project(pos.x, pos.y, pos.z);
+
+            const isAI = labels[i] === 1;
+            const isSV = svIndices.includes(i);
+            const isHovered = hovered === i;
+
+            const baseRadius = 12;
+            let radius = baseRadius * proj.scale;
+
+            // Support vector glow
+            if (isSV) {
+                const pulse = Math.sin(animTime * 0.005) * 0.3 + 0.7;
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, radius * 2.5, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(139, 92, 246, ${0.2 * pulse})`;
+                ctx.fill();
+            }
+
+            // Hover glow
+            if (isHovered) {
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, radius * 2, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.2)';
+                ctx.fill();
+                radius *= 1.3;
+            }
+
+            // Main point
+            const gradient = ctx.createRadialGradient(
+                proj.x - radius * 0.3, proj.y - radius * 0.3, 0,
+                proj.x, proj.y, radius
+            );
+
+            if (isAI) {
+                gradient.addColorStop(0, '#f9a8d4');
+                gradient.addColorStop(1, '#ec4899');
+            } else {
+                gradient.addColorStop(0, '#86efac');
+                gradient.addColorStop(1, '#22c55e');
+            }
+
+            ctx.beginPath();
+            ctx.arc(proj.x, proj.y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Support vector ring
+            if (isSV) {
+                ctx.strokeStyle = '#8b5cf6';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+        });
+    }
+
+    function drawTFIDFMatrix() {
+        const cellW = 8, cellH = 12;
+        const maxTerms = Math.min(40, vocab.length);
+        const mw = maxTerms * cellW;
+        const mh = tfidf.length * cellH;
+
+        const mx = canvas.width / 2 - mw / 2;
+        const my = 120;
+
+        // Background
+        ctx.fillStyle = 'rgba(10, 10, 20, 0.95)';
+        ctx.fillRect(mx - 15, my - 35, mw + 30, mh + 55);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(mx - 15, my - 35, mw + 30, mh + 55);
+
+        // Title
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('TF-IDF Matrix', canvas.width / 2, my - 15);
+
+        // Matrix
+        for (let i = 0; i < tfidf.length; i++) {
+            for (let j = 0; j < maxTerms; j++) {
+                const v = tfidf[i][j] || 0;
+                const intensity = Math.min(1, v * 5);
+
+                if (intensity > 0.02) {
+                    ctx.fillStyle = labels[i] === 1
+                        ? `rgba(244, 114, 182, ${intensity})`
+                        : `rgba(34, 197, 94, ${intensity})`;
+                } else {
+                    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+                }
+                ctx.fillRect(mx + j * cellW, my + i * cellH, cellW - 1, cellH - 1);
+            }
+        }
+
+        // Labels
+        ctx.fillStyle = '#666';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${maxTerms} terms (of ${vocab.length})`, canvas.width / 2, my + mh + 15);
+    }
+
+    function drawTooltip() {
+        if (hovered === null) return;
+
+        const pos = docTo3D(hovered);
+        const proj = project(pos.x, pos.y, pos.z);
+
+        const doc = docs[hovered];
+        const label = labels[hovered] === 1 ? 'AI Tool' : 'Normal Site';
+        const score = W.length > 0 ? svmPredict(tfidf[hovered]).toFixed(3) : '—';
+
+        const tw = 280, th = 80;
+        let tx = proj.x + 20;
+        let ty = proj.y - th / 2;
+
+        // Keep on screen
+        if (tx + tw > canvas.width - 20) tx = proj.x - tw - 20;
+        if (ty < 20) ty = 20;
+        if (ty + th > canvas.height - 20) ty = canvas.height - th - 20;
+
+        ctx.fillStyle = 'rgba(15, 15, 25, 0.95)';
+        ctx.fillRect(tx, ty, tw, th);
+
+        ctx.strokeStyle = labels[hovered] === 1 ? '#f472b6' : '#22c55e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(tx, ty, tw, th);
+
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Document #${hovered + 1}`, tx + 12, ty + 20);
+
+        ctx.fillStyle = labels[hovered] === 1 ? '#f472b6' : '#22c55e';
+        ctx.font = '11px monospace';
+        ctx.fillText(`Class: ${label}`, tx + 12, ty + 38);
+
+        ctx.fillStyle = '#888';
+        ctx.fillText(`SVM Score: ${score}`, tx + 12, ty + 54);
+
+        ctx.fillStyle = '#555';
+        const truncDoc = doc.length > 35 ? doc.substring(0, 32) + '...' : doc;
+        ctx.fillText(truncDoc, tx + 12, ty + 70);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // MAIN LOOP
+    // ═══════════════════════════════════════════════════════════════
+
+    function animate() {
+        update();
+        render();
+        requestAnimationFrame(animate);
+    }
+
+    init();
+    animate();
+    </script>
+</body>
+</html>

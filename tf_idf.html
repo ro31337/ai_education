@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TF-IDF — Интерактивное Объяснение</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0f0f1a;
+            color: #e8e8e8;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            margin-bottom: 15px;
+        }
+
+        h1 .tf { color: #3b82f6; }
+        h1 .dash { color: #666; }
+        h1 .idf { color: #f59e0b; }
+
+        .tagline {
+            font-size: 1.2rem;
+            color: #888;
+        }
+
+        /* Main Idea */
+        .main-idea {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(245, 158, 11, 0.1));
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .main-idea h2 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #fff;
+        }
+
+        .formula-big {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            font-size: 1.8rem;
+            font-weight: 700;
+            flex-wrap: wrap;
+        }
+
+        .formula-part {
+            padding: 15px 25px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .formula-part.tf-part {
+            background: rgba(59, 130, 246, 0.2);
+            border: 2px solid #3b82f6;
+        }
+
+        .formula-part.idf-part {
+            background: rgba(245, 158, 11, 0.2);
+            border: 2px solid #f59e0b;
+        }
+
+        .formula-part.result-part {
+            background: rgba(34, 197, 94, 0.2);
+            border: 2px solid #22c55e;
+        }
+
+        .formula-part small {
+            font-size: 0.7rem;
+            font-weight: 400;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+
+        .formula-part.tf-part { color: #3b82f6; }
+        .formula-part.idf-part { color: #f59e0b; }
+        .formula-part.result-part { color: #22c55e; }
+
+        .times {
+            font-size: 2rem;
+            color: #666;
+        }
+
+        /* Step sections */
+        .step {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+
+        .step-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .step-number {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+
+        .step-number.blue { background: #3b82f6; }
+        .step-number.orange { background: #f59e0b; }
+        .step-number.green { background: #22c55e; }
+
+        .step-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .step-title small {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 400;
+            color: #888;
+            margin-top: 3px;
+        }
+
+        /* Documents Input */
+        .docs-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .doc-box {
+            background: rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 15px;
+            overflow: hidden;
+            transition: border-color 0.3s;
+        }
+
+        .doc-box:focus-within {
+            border-color: #3b82f6;
+        }
+
+        .doc-box.active {
+            border-color: #22c55e;
+            box-shadow: 0 0 30px rgba(34, 197, 94, 0.2);
+        }
+
+        .doc-header {
+            background: rgba(255,255,255,0.05);
+            padding: 12px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .doc-label {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .doc-stats {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .doc-textarea {
+            width: 100%;
+            min-height: 100px;
+            background: transparent;
+            border: none;
+            padding: 15px 18px;
+            color: #e8e8e8;
+            font-size: 1rem;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        .doc-textarea:focus {
+            outline: none;
+        }
+
+        .doc-textarea::placeholder {
+            color: #555;
+        }
+
+        /* Word highlight display */
+        .doc-highlighted {
+            padding: 15px 18px;
+            min-height: 80px;
+            line-height: 2;
+        }
+
+        .word-token {
+            display: inline-block;
+            padding: 4px 10px;
+            margin: 3px 4px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .word-token:hover {
+            transform: scale(1.1);
+            z-index: 10;
+            position: relative;
+        }
+
+        /* TF Display */
+        .tf-table {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .tf-item {
+            background: rgba(59, 130, 246, 0.15);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 10px;
+            padding: 12px 18px;
+            text-align: center;
+            min-width: 100px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tf-item:hover, .tf-item.selected {
+            background: rgba(59, 130, 246, 0.3);
+            border-color: #3b82f6;
+            transform: translateY(-2px);
+        }
+
+        .tf-word {
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+
+        .tf-count {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #3b82f6;
+        }
+
+        .tf-calc {
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 5px;
+        }
+
+        /* IDF explanation */
+        .idf-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .idf-card {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .idf-card:hover, .idf-card.selected {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: #f59e0b;
+        }
+
+        .idf-word {
+            font-family: 'Courier New', monospace;
+            font-size: 1.2rem;
+            color: #fff;
+            margin-bottom: 12px;
+        }
+
+        .idf-docs-visual {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .idf-doc-dot {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .idf-doc-dot.has {
+            background: #f59e0b;
+            color: #000;
+        }
+
+        .idf-doc-dot.no {
+            background: rgba(255,255,255,0.1);
+            color: #555;
+        }
+
+        .idf-formula {
+            font-size: 0.85rem;
+            color: #888;
+            font-family: 'Courier New', monospace;
+            margin-bottom: 8px;
+        }
+
+        .idf-value {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #f59e0b;
+        }
+
+        .idf-meaning {
+            font-size: 0.85rem;
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.3);
+        }
+
+        .idf-meaning.rare {
+            color: #22c55e;
+        }
+
+        .idf-meaning.common {
+            color: #ef4444;
+        }
+
+        /* Final Result */
+        .result-section {
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(34, 197, 94, 0.05));
+            border: 2px solid rgba(34, 197, 94, 0.3);
+            border-radius: 20px;
+            padding: 30px;
+        }
+
+        .result-picker {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .result-picker-item {
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .result-picker-item:hover {
+            border-color: rgba(255,255,255,0.3);
+        }
+
+        .result-picker-item.active {
+            background: rgba(34, 197, 94, 0.2);
+            border-color: #22c55e;
+            color: #22c55e;
+        }
+
+        .result-display {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr auto 1fr;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 700px) {
+            .result-display {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+            .result-display .times {
+                display: none;
+            }
+        }
+
+        .result-box {
+            background: rgba(0,0,0,0.3);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .result-box-label {
+            font-size: 0.9rem;
+            color: #888;
+            margin-bottom: 10px;
+        }
+
+        .result-box-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+        }
+
+        .result-box.tf .result-box-value { color: #3b82f6; }
+        .result-box.idf .result-box-value { color: #f59e0b; }
+        .result-box.final .result-box-value { color: #22c55e; }
+
+        .result-box-detail {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 8px;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* Ranking */
+        .ranking {
+            margin-top: 30px;
+        }
+
+        .ranking h3 {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: #22c55e;
+        }
+
+        .ranking-bar {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 12px;
+        }
+
+        .ranking-word {
+            min-width: 120px;
+            font-family: 'Courier New', monospace;
+            text-align: right;
+            font-weight: 500;
+        }
+
+        .ranking-bar-bg {
+            flex: 1;
+            height: 35px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .ranking-bar-fill {
+            height: 100%;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 12px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            transition: width 0.5s ease-out;
+            min-width: 60px;
+        }
+
+        .ranking-bar-fill.high {
+            background: linear-gradient(90deg, rgba(34, 197, 94, 0.4), #22c55e);
+        }
+
+        .ranking-bar-fill.medium {
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.4), #f59e0b);
+        }
+
+        .ranking-bar-fill.low {
+            background: linear-gradient(90deg, rgba(239, 68, 68, 0.3), rgba(239, 68, 68, 0.6));
+        }
+
+        .ranking-label {
+            min-width: 80px;
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        /* Comparison */
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        @media (max-width: 600px) {
+            .comparison {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .comparison-box {
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+        }
+
+        .comparison-box.good {
+            background: rgba(34, 197, 94, 0.15);
+            border: 2px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .comparison-box.bad {
+            background: rgba(239, 68, 68, 0.1);
+            border: 2px solid rgba(239, 68, 68, 0.2);
+        }
+
+        .comparison-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+        }
+
+        .comparison-box.good .comparison-title { color: #22c55e; }
+        .comparison-box.bad .comparison-title { color: #ef4444; }
+
+        .comparison-words {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .comparison-word {
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+
+        .comparison-box.good .comparison-word {
+            background: rgba(34, 197, 94, 0.3);
+            color: #22c55e;
+        }
+
+        .comparison-box.bad .comparison-word {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+        }
+
+        /* Insights */
+        .insight {
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .insight-icon {
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        .insight p {
+            color: #c4b5fd;
+            line-height: 1.7;
+        }
+
+        .insight strong {
+            color: #a78bfa;
+        }
+
+        /* Add document button */
+        .add-doc-btn {
+            background: rgba(255,255,255,0.05);
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #888;
+            font-size: 1rem;
+        }
+
+        .add-doc-btn:hover {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        /* Toggle */
+        .toggle-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .toggle-btn {
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            color: #888;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .toggle-btn.active {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            color: #fff;
+        }
+
+        .toggle-btn:hover:not(.active) {
+            border-color: rgba(255,255,255,0.3);
+        }
+
+        /* Color scale legend */
+        .color-legend {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+
+        .color-legend-label {
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .color-scale {
+            flex: 1;
+            height: 20px;
+            border-radius: 10px;
+            background: linear-gradient(90deg,
+                rgba(239, 68, 68, 0.7),
+                rgba(245, 158, 11, 0.7),
+                rgba(34, 197, 94, 0.7)
+            );
+        }
+
+        .color-legend-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #666;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1><span class="tf">TF</span><span class="dash">-</span><span class="idf">IDF</span></h1>
+            <p class="tagline">Как компьютер понимает, какие слова важные?</p>
+        </header>
+
+        <!-- Main Idea -->
+        <div class="main-idea">
+            <h2>Главная идея</h2>
+            <div class="formula-big">
+                <div class="formula-part tf-part">
+                    TF
+                    <small>Частота в документе</small>
+                </div>
+                <span class="times">×</span>
+                <div class="formula-part idf-part">
+                    IDF
+                    <small>Редкость везде</small>
+                </div>
+                <span class="times">=</span>
+                <div class="formula-part result-part">
+                    Вес
+                    <small>Важность слова</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Step 1: Documents -->
+        <div class="step">
+            <div class="step-header">
+                <div class="step-number blue">1</div>
+                <div class="step-title">
+                    Введи документы
+                    <small>Можешь изменить тексты или добавить новые</small>
+                </div>
+            </div>
+
+            <div class="docs-container" id="docsContainer"></div>
+            <div class="add-doc-btn" onclick="addDocument()">+ Добавить документ</div>
+        </div>
+
+        <!-- Step 2: TF -->
+        <div class="step">
+            <div class="step-header">
+                <div class="step-number blue">2</div>
+                <div class="step-title">
+                    TF — Term Frequency
+                    <small>Сколько раз слово встречается в документе?</small>
+                </div>
+            </div>
+
+            <div class="toggle-group">
+                <button class="toggle-btn active" onclick="setActiveDoc(0)">Документ 1</button>
+                <button class="toggle-btn" onclick="setActiveDoc(1)">Документ 2</button>
+                <button class="toggle-btn" onclick="setActiveDoc(2)">Документ 3</button>
+            </div>
+
+            <div class="doc-highlighted" id="tfHighlight"></div>
+
+            <div class="color-legend">
+                <span class="color-legend-label">TF:</span>
+                <div style="flex:1">
+                    <div class="color-scale"></div>
+                    <div class="color-legend-labels">
+                        <span>Редко</span>
+                        <span>Часто</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tf-table" id="tfTable"></div>
+
+            <div class="insight">
+                <div class="insight-icon">💡</div>
+                <p><strong>TF показывает локальную важность.</strong> Если слово часто повторяется в документе — оно важно для ЭТОГО документа. Но этого мало! Слово "и" тоже часто встречается...</p>
+            </div>
+        </div>
+
+        <!-- Step 3: IDF -->
+        <div class="step">
+            <div class="step-header">
+                <div class="step-number orange">3</div>
+                <div class="step-title">
+                    IDF — Inverse Document Frequency
+                    <small>Насколько слово редкое среди ВСЕХ документов?</small>
+                </div>
+            </div>
+
+            <div class="idf-grid" id="idfGrid"></div>
+
+            <div class="insight">
+                <div class="insight-icon">💡</div>
+                <p><strong>IDF — это фильтр мусора.</strong> Слова, которые есть везде (предлоги, союзы) получают низкий IDF. Уникальные термины — высокий. Это и есть магия TF-IDF!</p>
+            </div>
+        </div>
+
+        <!-- Step 4: Final Result -->
+        <div class="step result-section">
+            <div class="step-header">
+                <div class="step-number green">4</div>
+                <div class="step-title">
+                    Финальный результат: TF × IDF
+                    <small>Выбери слово и посмотри расчёт</small>
+                </div>
+            </div>
+
+            <div class="result-picker" id="resultPicker"></div>
+
+            <div class="result-display" id="resultDisplay">
+                <div class="result-box tf">
+                    <div class="result-box-label">TF (частота)</div>
+                    <div class="result-box-value" id="resTF">—</div>
+                    <div class="result-box-detail" id="resTFDetail"></div>
+                </div>
+                <span class="times">×</span>
+                <div class="result-box idf">
+                    <div class="result-box-label">IDF (редкость)</div>
+                    <div class="result-box-value" id="resIDF">—</div>
+                    <div class="result-box-detail" id="resIDFDetail"></div>
+                </div>
+                <span class="times">=</span>
+                <div class="result-box final">
+                    <div class="result-box-label">TF-IDF (вес)</div>
+                    <div class="result-box-value" id="resFinal">—</div>
+                    <div class="result-box-detail" id="resFinalDetail"></div>
+                </div>
+            </div>
+
+            <!-- Ranking -->
+            <div class="ranking">
+                <h3>🏆 Рейтинг слов по TF-IDF (для выбранного документа)</h3>
+                <div id="rankingBars"></div>
+            </div>
+
+            <!-- Comparison -->
+            <div class="comparison">
+                <div class="comparison-box good">
+                    <div class="comparison-title">✅ Важные слова</div>
+                    <div class="comparison-words" id="goodWords"></div>
+                </div>
+                <div class="comparison-box bad">
+                    <div class="comparison-title">❌ "Мусор"</div>
+                    <div class="comparison-words" id="badWords"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let documents = [
+            "кошка спит на диване и кошка мурлычет",
+            "собака бегает во дворе и собака лает громко",
+            "попугай сидит в клетке и попугай говорит слова"
+        ];
+        let activeDoc = 0;
+        let selectedWord = null;
+        let calculatedData = {};
+
+        // Initialize
+        function init() {
+            renderDocuments();
+            calculate();
+        }
+
+        // Render documents
+        function renderDocuments() {
+            const container = document.getElementById('docsContainer');
+            container.innerHTML = documents.map((doc, i) => `
+                <div class="doc-box ${i === activeDoc ? 'active' : ''}" id="docBox${i}">
+                    <div class="doc-header">
+                        <span class="doc-label">Документ ${i + 1}</span>
+                        <span class="doc-stats" id="docStats${i}">0 слов</span>
+                    </div>
+                    <textarea
+                        class="doc-textarea"
+                        placeholder="Введи текст..."
+                        oninput="updateDoc(${i}, this.value)"
+                        onfocus="setActiveDoc(${i})"
+                    >${doc}</textarea>
+                </div>
+            `).join('');
+            updateDocTabs();
+        }
+
+        function updateDoc(index, value) {
+            documents[index] = value;
+            calculate();
+        }
+
+        function addDocument() {
+            documents.push('');
+            renderDocuments();
+            updateDocTabs();
+            calculate();
+        }
+
+        function setActiveDoc(index) {
+            if (index >= documents.length) return;
+            activeDoc = index;
+
+            // Update visual
+            document.querySelectorAll('.doc-box').forEach((box, i) => {
+                box.classList.toggle('active', i === index);
+            });
+
+            // Update tabs
+            document.querySelectorAll('.toggle-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', i === index);
+            });
+
+            renderTF();
+            renderResult();
+            renderRanking();
+        }
+
+        function updateDocTabs() {
+            const tabGroup = document.querySelector('.toggle-group');
+            tabGroup.innerHTML = documents.map((_, i) => `
+                <button class="toggle-btn ${i === activeDoc ? 'active' : ''}" onclick="setActiveDoc(${i})">
+                    Документ ${i + 1}
+                </button>
+            `).join('');
+        }
+
+        // Tokenize
+        function tokenize(text) {
+            return text.toLowerCase()
+                .replace(/[^\w\sа-яё]/gi, '')
+                .split(/\s+/)
+                .filter(w => w.length > 0);
+        }
+
+        // Main calculation
+        function calculate() {
+            const allTokens = documents.map(tokenize);
+
+            // Update word counts
+            allTokens.forEach((tokens, i) => {
+                const el = document.getElementById(`docStats${i}`);
+                if (el) el.textContent = `${tokens.length} слов`;
+            });
+
+            // Calculate TF for each doc
+            const tfData = allTokens.map(tokens => {
+                const counts = {};
+                tokens.forEach(t => counts[t] = (counts[t] || 0) + 1);
+                const tf = {};
+                Object.keys(counts).forEach(word => {
+                    tf[word] = counts[word] / tokens.length;
+                });
+                return { counts, tf, total: tokens.length };
+            });
+
+            // Calculate DF (document frequency)
+            const df = {};
+            allTokens.forEach(tokens => {
+                const unique = [...new Set(tokens)];
+                unique.forEach(word => {
+                    df[word] = (df[word] || 0) + 1;
+                });
+            });
+
+            // Calculate IDF
+            const N = documents.length;
+            const idf = {};
+            Object.keys(df).forEach(word => {
+                idf[word] = Math.log(N / df[word]) + 1;
+            });
+
+            // Calculate TF-IDF
+            const tfidf = tfData.map(docTF => {
+                const result = {};
+                Object.keys(docTF.tf).forEach(word => {
+                    result[word] = docTF.tf[word] * idf[word];
+                });
+                return result;
+            });
+
+            // Store
+            calculatedData = { tfData, df, idf, tfidf, N };
+
+            // Set default selected word
+            const allWords = Object.keys(idf);
+            if (!selectedWord || !allWords.includes(selectedWord)) {
+                selectedWord = allWords[0] || null;
+            }
+
+            // Render all
+            renderTF();
+            renderIDF();
+            renderResult();
+            renderRanking();
+            renderComparison();
+        }
+
+        // Color based on value (0-1)
+        function getColor(value, max) {
+            const ratio = value / max;
+            if (ratio > 0.6) return 'rgba(34, 197, 94, 0.6)';
+            if (ratio > 0.3) return 'rgba(245, 158, 11, 0.6)';
+            return 'rgba(239, 68, 68, 0.4)';
+        }
+
+        // Render TF section
+        function renderTF() {
+            const { tfData } = calculatedData;
+            if (!tfData || !tfData[activeDoc]) return;
+
+            const data = tfData[activeDoc];
+            const maxTF = Math.max(...Object.values(data.tf), 0.001);
+
+            // Highlighted doc
+            const tokens = tokenize(documents[activeDoc]);
+            const highlight = document.getElementById('tfHighlight');
+            highlight.innerHTML = tokens.map(word => {
+                const tf = data.tf[word] || 0;
+                const color = getColor(tf, maxTF);
+                return `<span class="word-token" style="background:${color}" onclick="selectWord('${word}')">${word}</span>`;
+            }).join(' ');
+
+            // TF table
+            const sorted = Object.entries(data.tf).sort((a, b) => b[1] - a[1]).slice(0, 10);
+            const table = document.getElementById('tfTable');
+            table.innerHTML = sorted.map(([word, tf]) => `
+                <div class="tf-item ${word === selectedWord ? 'selected' : ''}" onclick="selectWord('${word}')">
+                    <div class="tf-word">"${word}"</div>
+                    <div class="tf-count">${data.counts[word]}</div>
+                    <div class="tf-calc">TF: ${tf.toFixed(3)}</div>
+                </div>
+            `).join('');
+        }
+
+        // Render IDF section
+        function renderIDF() {
+            const { idf, df, N } = calculatedData;
+            if (!idf) return;
+
+            // Show interesting words: some rare, some common
+            const sorted = Object.entries(idf).sort((a, b) => b[1] - a[1]);
+            const examples = [
+                ...sorted.slice(0, 3),  // Top rare
+                ...sorted.slice(-2)      // Most common
+            ].slice(0, 5);
+
+            const grid = document.getElementById('idfGrid');
+            grid.innerHTML = examples.map(([word, idfVal]) => {
+                const docFreq = df[word];
+                const isRare = docFreq === 1;
+                const isCommon = docFreq === N;
+
+                return `
+                    <div class="idf-card ${word === selectedWord ? 'selected' : ''}" onclick="selectWord('${word}')">
+                        <div class="idf-word">"${word}"</div>
+                        <div class="idf-docs-visual">
+                            ${documents.map((_, i) => {
+                                const tokens = tokenize(documents[i]);
+                                const has = tokens.includes(word);
+                                return `<div class="idf-doc-dot ${has ? 'has' : 'no'}">${i + 1}</div>`;
+                            }).join('')}
+                        </div>
+                        <div class="idf-formula">log(${N}/${docFreq}) + 1 =</div>
+                        <div class="idf-value">${idfVal.toFixed(3)}</div>
+                        <div class="idf-meaning ${isRare ? 'rare' : (isCommon ? 'common' : '')}">
+                            ${isRare ? '⭐ Уникальное! Только в 1 документе' :
+                              isCommon ? '🗑️ Общее. Везде есть.' :
+                              `В ${docFreq} из ${N} документов`}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Select word
+        function selectWord(word) {
+            selectedWord = word;
+            renderTF();
+            renderIDF();
+            renderResult();
+        }
+
+        // Render final result
+        function renderResult() {
+            const { tfData, idf, tfidf } = calculatedData;
+            if (!tfData || !idf) return;
+
+            // Word picker
+            const allWords = Object.keys(idf).sort((a, b) =>
+                (tfidf[activeDoc][b] || 0) - (tfidf[activeDoc][a] || 0)
+            ).slice(0, 12);
+
+            const picker = document.getElementById('resultPicker');
+            picker.innerHTML = allWords.map(word => `
+                <div class="result-picker-item ${word === selectedWord ? 'active' : ''}"
+                     onclick="selectWord('${word}')">
+                    ${word}
+                </div>
+            `).join('');
+
+            // Show calculation
+            if (selectedWord && tfData[activeDoc]) {
+                const tf = tfData[activeDoc].tf[selectedWord] || 0;
+                const idfVal = idf[selectedWord] || 0;
+                const final = tf * idfVal;
+                const count = tfData[activeDoc].counts[selectedWord] || 0;
+                const total = tfData[activeDoc].total;
+
+                document.getElementById('resTF').textContent = tf.toFixed(3);
+                document.getElementById('resTFDetail').textContent = tf > 0 ? `${count} / ${total}` : 'не в документе';
+
+                document.getElementById('resIDF').textContent = idfVal.toFixed(3);
+                document.getElementById('resIDFDetail').textContent = `log(${calculatedData.N}/${calculatedData.df[selectedWord]}) + 1`;
+
+                document.getElementById('resFinal').textContent = final.toFixed(3);
+                document.getElementById('resFinalDetail').textContent = `${tf.toFixed(3)} × ${idfVal.toFixed(3)}`;
+            }
+        }
+
+        // Render ranking bars
+        function renderRanking() {
+            const { tfidf } = calculatedData;
+            if (!tfidf || !tfidf[activeDoc]) return;
+
+            const sorted = Object.entries(tfidf[activeDoc])
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 8);
+
+            const maxVal = sorted[0]?.[1] || 1;
+
+            const container = document.getElementById('rankingBars');
+            container.innerHTML = sorted.map(([word, val]) => {
+                const pct = (val / maxVal) * 100;
+                const level = pct > 60 ? 'high' : pct > 30 ? 'medium' : 'low';
+                const label = pct > 60 ? 'Важное!' : pct > 30 ? 'Среднее' : 'Низкое';
+
+                return `
+                    <div class="ranking-bar">
+                        <div class="ranking-word">${word}</div>
+                        <div class="ranking-bar-bg">
+                            <div class="ranking-bar-fill ${level}" style="width: ${pct}%">
+                                ${val.toFixed(3)}
+                            </div>
+                        </div>
+                        <div class="ranking-label">${label}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Render comparison (good vs bad words)
+        function renderComparison() {
+            const { tfidf, df, N } = calculatedData;
+            if (!tfidf || !tfidf[activeDoc]) return;
+
+            const sorted = Object.entries(tfidf[activeDoc]).sort((a, b) => b[1] - a[1]);
+
+            // Good: high TF-IDF
+            const good = sorted.slice(0, 4).map(([w]) => w);
+            // Bad: in all docs (common words)
+            const bad = Object.entries(df)
+                .filter(([_, count]) => count === N)
+                .slice(0, 4)
+                .map(([w]) => w);
+
+            document.getElementById('goodWords').innerHTML =
+                good.map(w => `<span class="comparison-word">${w}</span>`).join('');
+
+            document.getElementById('badWords').innerHTML =
+                bad.length > 0
+                    ? bad.map(w => `<span class="comparison-word">${w}</span>`).join('')
+                    : '<span style="color:#888">Нет общих слов</span>';
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>

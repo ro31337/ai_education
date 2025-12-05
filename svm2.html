@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVM 3D — Поиск Разделяющей Плоскости</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0a0a14;
+            color: #e8e8e8;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .app {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            min-height: 100vh;
+        }
+
+        @media (max-width: 900px) {
+            .app {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                order: -1;
+                max-height: 50vh;
+                overflow-y: auto;
+            }
+        }
+
+        /* 3D Canvas */
+        .canvas-area {
+            position: relative;
+            background: #0a0a14;
+        }
+
+        #canvas3d {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .canvas-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .overlay-card {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 15px 20px;
+            pointer-events: auto;
+        }
+
+        .overlay-title {
+            font-size: 0.75rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .overlay-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+        }
+
+        .overlay-value.good { color: #22c55e; }
+        .overlay-value.bad { color: #ef4444; }
+        .overlay-value.neutral { color: #f472b6; }
+
+        .instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            color: #888;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: rgba(255,255,255,0.02);
+            border-left: 1px solid rgba(255,255,255,0.08);
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow-y: auto;
+        }
+
+        .sidebar-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            text-align: center;
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .card-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .card-title.pink::before { background: #f472b6; }
+        .card-title.blue::before { background: #3b82f6; }
+        .card-title.green::before { background: #22c55e; }
+        .card-title.purple::before { background: #8b5cf6; }
+
+        /* Sliders */
+        .slider-group {
+            margin-bottom: 18px;
+        }
+
+        .slider-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .slider-label {
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+
+        .slider-value {
+            font-family: 'Courier New', monospace;
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: #f472b6;
+            background: rgba(244, 114, 182, 0.15);
+            padding: 3px 10px;
+            border-radius: 6px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(244, 114, 182, 0.4);
+        }
+
+        /* Buttons */
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 10px;
+        }
+
+        .btn:last-child {
+            margin-bottom: 0;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(244, 114, 182, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #ccc;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        /* Stats */
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .stats-row:last-child {
+            border-bottom: none;
+        }
+
+        .stats-label {
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .stats-value {
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+        }
+
+        .stats-value.green { color: #22c55e; }
+        .stats-value.red { color: #ef4444; }
+        .stats-value.pink { color: #f472b6; }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: #aaa;
+        }
+
+        .legend-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .legend-dot.blue { background: #3b82f6; }
+        .legend-dot.red { background: #ef4444; }
+        .legend-dot.pink { background: #f472b6; }
+        .legend-dot.green {
+            background: transparent;
+            border: 3px solid #22c55e;
+        }
+
+        .legend-plane {
+            width: 20px;
+            height: 12px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+
+        .legend-plane.pink {
+            background: rgba(244, 114, 182, 0.5);
+            border: 1px solid #f472b6;
+        }
+
+        /* Explanation */
+        .explanation {
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 12px;
+            padding: 15px;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: #c4b5fd;
+        }
+
+        .explanation strong {
+            color: #a78bfa;
+        }
+
+        /* Animation indicator */
+        .animating .btn-primary {
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        /* Preset buttons */
+        .presets {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .preset-btn {
+            padding: 10px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            color: #aaa;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .preset-btn:hover {
+            background: rgba(255,255,255,0.08);
+            border-color: #f472b6;
+            color: #f472b6;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- 3D Canvas -->
+        <div class="canvas-area">
+            <div id="canvas3d"></div>
+
+            <div class="canvas-overlay">
+                <div class="overlay-card">
+                    <div class="overlay-title">Точность (Accuracy)</div>
+                    <div class="overlay-value good" id="accuracy">100%</div>
+                </div>
+                <div class="overlay-card">
+                    <div class="overlay-title">Ширина Margin</div>
+                    <div class="overlay-value neutral" id="marginWidth">0.00</div>
+                </div>
+                <div class="overlay-card">
+                    <div class="overlay-title">Ошибок (Errors)</div>
+                    <div class="overlay-value bad" id="errors">0</div>
+                </div>
+            </div>
+
+            <div class="instructions">🖱️ Тяни мышкой чтобы вращать • Колёсико = зум</div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-title">🎛️ Управление плоскостью</div>
+
+            <!-- Plane Controls -->
+            <div class="card">
+                <div class="card-title pink">Положение плоскости</div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <span class="slider-label">Наклон X (w₁)</span>
+                        <span class="slider-value" id="w1Value">0.00</span>
+                    </div>
+                    <input type="range" id="w1" min="-2" max="2" step="0.05" value="0.7" oninput="updatePlane()">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <span class="slider-label">Наклон Z (w₂)</span>
+                        <span class="slider-value" id="w2Value">0.00</span>
+                    </div>
+                    <input type="range" id="w2" min="-2" max="2" step="0.05" value="0.7" oninput="updatePlane()">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <span class="slider-label">Смещение (bias)</span>
+                        <span class="slider-value" id="biasValue">0.00</span>
+                    </div>
+                    <input type="range" id="bias" min="-3" max="3" step="0.05" value="0" oninput="updatePlane()">
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="card">
+                <div class="card-title green">Действия</div>
+                <button class="btn btn-primary" id="optimizeBtn" onclick="startOptimization()">
+                    🚀 Найти оптимальную плоскость
+                </button>
+                <button class="btn btn-secondary" onclick="resetPlane()">
+                    ↩️ Сбросить
+                </button>
+            </div>
+
+            <!-- Data Presets -->
+            <div class="card">
+                <div class="card-title blue">Данные</div>
+                <div class="presets">
+                    <button class="preset-btn" onclick="loadPreset('easy')">Простой</button>
+                    <button class="preset-btn" onclick="loadPreset('diagonal')">Диагональ</button>
+                    <button class="preset-btn" onclick="loadPreset('overlap')">Перекрытие</button>
+                    <button class="preset-btn" onclick="loadPreset('circle')">Кольцо</button>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="card">
+                <div class="card-title purple">Статистика</div>
+                <div class="stats-row">
+                    <span class="stats-label">Класс A (синий)</span>
+                    <span class="stats-value" id="countA">0</span>
+                </div>
+                <div class="stats-row">
+                    <span class="stats-label">Класс B (красный)</span>
+                    <span class="stats-value" id="countB">0</span>
+                </div>
+                <div class="stats-row">
+                    <span class="stats-label">Support Vectors</span>
+                    <span class="stats-value pink" id="svCount">0</span>
+                </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="card">
+                <div class="card-title pink">Легенда</div>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-dot blue"></div>
+                        <span>Класс A (выше плоскости)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot red"></div>
+                        <span>Класс B (ниже плоскости)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot green"></div>
+                        <span>Опорные векторы (Support Vectors)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-plane pink"></div>
+                        <span>Разделяющая плоскость (Hyperplane)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Explanation -->
+            <div class="explanation">
+                <strong>Как это работает?</strong><br><br>
+                Плоскость задаётся уравнением:<br>
+                <code>w₁·x + w₂·z + bias = 0</code><br><br>
+                Точки <strong>выше</strong> плоскости → Класс A<br>
+                Точки <strong>ниже</strong> плоскости → Класс B<br><br>
+                <strong>Margin</strong> — расстояние до ближайших точек. Чем шире — тем лучше!
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============ STATE ============
+        let points = [];
+        let w1 = 0.7, w2 = 0.7, bias = 0;
+        let isOptimizing = false;
+
+        // Three.js
+        let scene, camera, renderer;
+        let planeMesh, marginMeshUpper, marginMeshLower;
+        let pointMeshes = [];
+
+        // ============ INIT ============
+        function init() {
+            const container = document.getElementById('canvas3d');
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a14);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(6, 5, 6);
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 10);
+            scene.add(directionalLight);
+
+            const directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.3);
+            directionalLight2.position.set(-10, 10, -10);
+            scene.add(directionalLight2);
+
+            // Grid
+            const gridHelper = new THREE.GridHelper(8, 16, 0x333340, 0x222230);
+            gridHelper.position.y = -2;
+            scene.add(gridHelper);
+
+            // Axes
+            addAxes();
+
+            // Mouse controls
+            setupControls(container);
+
+            // Window resize
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+
+            // Load default data
+            loadPreset('easy');
+
+            // Animation loop
+            animate();
+        }
+
+        function addAxes() {
+            const axisLength = 3;
+            const axisRadius = 0.03;
+
+            // X axis (red)
+            const xGeom = new THREE.CylinderGeometry(axisRadius, axisRadius, axisLength, 8);
+            const xMat = new THREE.MeshPhongMaterial({ color: 0xff4444 });
+            const xAxis = new THREE.Mesh(xGeom, xMat);
+            xAxis.rotation.z = -Math.PI / 2;
+            xAxis.position.x = axisLength / 2;
+            scene.add(xAxis);
+
+            // Y axis (green)
+            const yGeom = new THREE.CylinderGeometry(axisRadius, axisRadius, axisLength, 8);
+            const yMat = new THREE.MeshPhongMaterial({ color: 0x44ff44 });
+            const yAxis = new THREE.Mesh(yGeom, yMat);
+            yAxis.position.y = axisLength / 2;
+            scene.add(yAxis);
+
+            // Z axis (blue)
+            const zGeom = new THREE.CylinderGeometry(axisRadius, axisRadius, axisLength, 8);
+            const zMat = new THREE.MeshPhongMaterial({ color: 0x4444ff });
+            const zAxis = new THREE.Mesh(zGeom, zMat);
+            zAxis.rotation.x = Math.PI / 2;
+            zAxis.position.z = axisLength / 2;
+            scene.add(zAxis);
+
+            // Labels
+            // Using sprites for axis labels would be ideal but keeping it simple
+        }
+
+        function setupControls(container) {
+            let isDragging = false;
+            let prevMouse = { x: 0, y: 0 };
+            let spherical = { theta: Math.PI / 4, phi: Math.PI / 4, radius: 10 };
+
+            function updateCamera() {
+                camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+                camera.position.y = spherical.radius * Math.cos(spherical.phi);
+                camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+                camera.lookAt(0, 0, 0);
+            }
+
+            container.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            container.addEventListener('mouseup', () => isDragging = false);
+            container.addEventListener('mouseleave', () => isDragging = false);
+
+            container.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+
+                spherical.theta -= dx * 0.01;
+                spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi + dy * 0.01));
+
+                updateCamera();
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                spherical.radius = Math.max(5, Math.min(20, spherical.radius + e.deltaY * 0.01));
+                updateCamera();
+            });
+
+            updateCamera();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+
+        // ============ DATA ============
+        function loadPreset(name) {
+            points = [];
+
+            if (name === 'easy') {
+                // Easily separable - two clusters
+                for (let i = 0; i < 15; i++) {
+                    points.push({
+                        x: -1.5 + Math.random() * 1.2,
+                        y: 0,
+                        z: -1.5 + Math.random() * 1.2,
+                        class: 'a'
+                    });
+                }
+                for (let i = 0; i < 15; i++) {
+                    points.push({
+                        x: 0.5 + Math.random() * 1.2,
+                        y: 0,
+                        z: 0.5 + Math.random() * 1.2,
+                        class: 'b'
+                    });
+                }
+            } else if (name === 'diagonal') {
+                // Diagonal separation
+                for (let i = 0; i < 20; i++) {
+                    const x = (Math.random() - 0.5) * 4;
+                    const z = (Math.random() - 0.5) * 4;
+                    points.push({
+                        x, y: 0, z,
+                        class: x + z > 0.5 ? 'a' : 'b'
+                    });
+                }
+            } else if (name === 'overlap') {
+                // Overlapping classes
+                for (let i = 0; i < 15; i++) {
+                    points.push({
+                        x: -0.8 + Math.random() * 2,
+                        y: 0,
+                        z: -0.8 + Math.random() * 2,
+                        class: 'a'
+                    });
+                }
+                for (let i = 0; i < 15; i++) {
+                    points.push({
+                        x: -0.5 + Math.random() * 2,
+                        y: 0,
+                        z: -0.5 + Math.random() * 2,
+                        class: 'b'
+                    });
+                }
+            } else if (name === 'circle') {
+                // Non-linearly separable (for demonstration)
+                for (let i = 0; i < 30; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const r = 0.3 + Math.random() * 0.5;
+                    points.push({
+                        x: Math.cos(angle) * r,
+                        y: 0,
+                        z: Math.sin(angle) * r,
+                        class: 'a'
+                    });
+                }
+                for (let i = 0; i < 20; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const r = 1.5 + Math.random() * 0.8;
+                    points.push({
+                        x: Math.cos(angle) * r,
+                        y: 0,
+                        z: Math.sin(angle) * r,
+                        class: 'b'
+                    });
+                }
+            }
+
+            // Reset sliders
+            document.getElementById('w1').value = 0.7;
+            document.getElementById('w2').value = 0.7;
+            document.getElementById('bias').value = 0;
+
+            w1 = 0.7; w2 = 0.7; bias = 0;
+
+            updatePlane();
+            updateStats();
+        }
+
+        // ============ RENDERING ============
+        function updatePlane() {
+            // Read slider values
+            w1 = parseFloat(document.getElementById('w1').value);
+            w2 = parseFloat(document.getElementById('w2').value);
+            bias = parseFloat(document.getElementById('bias').value);
+
+            // Update value displays
+            document.getElementById('w1Value').textContent = w1.toFixed(2);
+            document.getElementById('w2Value').textContent = w2.toFixed(2);
+            document.getElementById('biasValue').textContent = bias.toFixed(2);
+
+            // Clear old meshes
+            if (planeMesh) scene.remove(planeMesh);
+            if (marginMeshUpper) scene.remove(marginMeshUpper);
+            if (marginMeshLower) scene.remove(marginMeshLower);
+            pointMeshes.forEach(m => scene.remove(m));
+            pointMeshes = [];
+
+            // Decision function: w1*x + w2*z + bias
+            // Plane is where this equals 0
+            // For visualization, Y = -(w1*x + w2*z + bias) / some_factor
+
+            const norm = Math.sqrt(w1*w1 + w2*w2);
+            const marginDist = norm > 0.01 ? 1 / norm : 10;
+
+            // Create main hyperplane
+            const planeGeom = new THREE.PlaneGeometry(8, 8, 32, 32);
+            const positions = planeGeom.attributes.position.array;
+
+            for (let i = 0; i < positions.length; i += 3) {
+                const x = positions[i];
+                const z = positions[i + 1]; // In PlaneGeometry, y is the second coord before rotation
+                // Y position based on the plane equation
+                positions[i + 2] = -(w1 * x + w2 * z + bias) * 0.3;
+            }
+
+            planeGeom.attributes.position.needsUpdate = true;
+            planeGeom.computeVertexNormals();
+
+            const planeMat = new THREE.MeshPhongMaterial({
+                color: 0xf472b6,
+                transparent: true,
+                opacity: 0.4,
+                side: THREE.DoubleSide
+            });
+
+            planeMesh = new THREE.Mesh(planeGeom, planeMat);
+            planeMesh.rotation.x = -Math.PI / 2;
+            scene.add(planeMesh);
+
+            // Margin planes
+            const marginScale = 0.3;
+
+            // Upper margin
+            const upperGeom = new THREE.PlaneGeometry(8, 8, 32, 32);
+            const upperPos = upperGeom.attributes.position.array;
+            for (let i = 0; i < upperPos.length; i += 3) {
+                const x = upperPos[i];
+                const z = upperPos[i + 1];
+                upperPos[i + 2] = -(w1 * x + w2 * z + bias - 1) * marginScale;
+            }
+            upperGeom.attributes.position.needsUpdate = true;
+            const upperMat = new THREE.MeshPhongMaterial({
+                color: 0x3b82f6,
+                transparent: true,
+                opacity: 0.15,
+                side: THREE.DoubleSide
+            });
+            marginMeshUpper = new THREE.Mesh(upperGeom, upperMat);
+            marginMeshUpper.rotation.x = -Math.PI / 2;
+            scene.add(marginMeshUpper);
+
+            // Lower margin
+            const lowerGeom = new THREE.PlaneGeometry(8, 8, 32, 32);
+            const lowerPos = lowerGeom.attributes.position.array;
+            for (let i = 0; i < lowerPos.length; i += 3) {
+                const x = lowerPos[i];
+                const z = lowerPos[i + 1];
+                lowerPos[i + 2] = -(w1 * x + w2 * z + bias + 1) * marginScale;
+            }
+            lowerGeom.attributes.position.needsUpdate = true;
+            const lowerMat = new THREE.MeshPhongMaterial({
+                color: 0xef4444,
+                transparent: true,
+                opacity: 0.15,
+                side: THREE.DoubleSide
+            });
+            marginMeshLower = new THREE.Mesh(lowerGeom, lowerMat);
+            marginMeshLower.rotation.x = -Math.PI / 2;
+            scene.add(marginMeshLower);
+
+            // Calculate stats
+            let errors = 0;
+            let supportVectors = 0;
+            let minMargin = Infinity;
+
+            // Render points
+            points.forEach((p, idx) => {
+                const decision = w1 * p.x + w2 * p.z + bias;
+                const expected = p.class === 'a' ? 1 : -1;
+                const isCorrect = decision * expected > 0;
+                const isOnMargin = Math.abs(decision) <= 1.1;
+
+                if (!isCorrect) errors++;
+                if (isOnMargin || !isCorrect) supportVectors++;
+
+                const margin = Math.abs(decision) / (norm > 0.01 ? norm : 1);
+                if (margin < minMargin) minMargin = margin;
+
+                // Point position: X, Z on ground, Y based on decision
+                const yPos = decision * 0.3;
+
+                const radius = isOnMargin ? 0.15 : 0.12;
+                const geom = new THREE.SphereGeometry(radius, 16, 16);
+
+                let color = p.class === 'a' ? 0x3b82f6 : 0xef4444;
+                if (!isCorrect) {
+                    // Misclassified - show with different shade
+                    color = p.class === 'a' ? 0x1d4ed8 : 0xb91c1c;
+                }
+
+                const mat = new THREE.MeshPhongMaterial({
+                    color: color,
+                    emissive: color,
+                    emissiveIntensity: 0.2
+                });
+
+                const sphere = new THREE.Mesh(geom, mat);
+                sphere.position.set(p.x, yPos, p.z);
+                scene.add(sphere);
+                pointMeshes.push(sphere);
+
+                // Support vector ring
+                if (isOnMargin) {
+                    const ringGeom = new THREE.TorusGeometry(0.22, 0.03, 8, 24);
+                    const ringMat = new THREE.MeshPhongMaterial({ color: 0x22c55e });
+                    const ring = new THREE.Mesh(ringGeom, ringMat);
+                    ring.position.set(p.x, yPos, p.z);
+                    ring.rotation.x = Math.PI / 2;
+                    scene.add(ring);
+                    pointMeshes.push(ring);
+                }
+
+                // Line to plane
+                const lineGeom = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(p.x, 0, p.z),
+                    new THREE.Vector3(p.x, yPos, p.z)
+                ]);
+                const lineMat = new THREE.LineBasicMaterial({
+                    color: color,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                const line = new THREE.Line(lineGeom, lineMat);
+                scene.add(line);
+                pointMeshes.push(line);
+            });
+
+            // Update UI
+            const accuracy = points.length > 0 ? ((points.length - errors) / points.length * 100).toFixed(0) : 100;
+
+            document.getElementById('accuracy').textContent = accuracy + '%';
+            document.getElementById('accuracy').className = 'overlay-value ' + (accuracy >= 90 ? 'good' : accuracy >= 70 ? 'neutral' : 'bad');
+
+            document.getElementById('errors').textContent = errors;
+            document.getElementById('errors').className = 'overlay-value ' + (errors === 0 ? 'good' : 'bad');
+
+            document.getElementById('marginWidth').textContent = (minMargin * 2).toFixed(2);
+            document.getElementById('svCount').textContent = supportVectors;
+        }
+
+        function updateStats() {
+            const countA = points.filter(p => p.class === 'a').length;
+            const countB = points.filter(p => p.class === 'b').length;
+            document.getElementById('countA').textContent = countA;
+            document.getElementById('countB').textContent = countB;
+        }
+
+        // ============ OPTIMIZATION ============
+        async function startOptimization() {
+            if (isOptimizing) return;
+            isOptimizing = true;
+
+            const btn = document.getElementById('optimizeBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ Оптимизирую...';
+            document.body.classList.add('animating');
+
+            // Simple gradient descent
+            let lr = 0.1;
+            const iterations = 100;
+
+            for (let iter = 0; iter < iterations; iter++) {
+                let dw1 = 0, dw2 = 0, dbias = 0;
+                const C = 1;
+
+                points.forEach(p => {
+                    const y = p.class === 'a' ? 1 : -1;
+                    const decision = w1 * p.x + w2 * p.z + bias;
+
+                    if (y * decision < 1) {
+                        // Hinge loss gradient
+                        dw1 += -y * p.x * C;
+                        dw2 += -y * p.z * C;
+                        dbias += -y * C;
+                    }
+                });
+
+                // Regularization gradient
+                dw1 += w1 * 0.01;
+                dw2 += w2 * 0.01;
+
+                // Update
+                w1 -= lr * dw1 / points.length;
+                w2 -= lr * dw2 / points.length;
+                bias -= lr * dbias / points.length;
+
+                // Clamp
+                w1 = Math.max(-2, Math.min(2, w1));
+                w2 = Math.max(-2, Math.min(2, w2));
+                bias = Math.max(-3, Math.min(3, bias));
+
+                // Update UI
+                document.getElementById('w1').value = w1;
+                document.getElementById('w2').value = w2;
+                document.getElementById('bias').value = bias;
+
+                updatePlane();
+
+                // Animation delay
+                if (iter % 5 === 0) {
+                    await new Promise(r => setTimeout(r, 30));
+                }
+
+                // Decay learning rate
+                lr *= 0.98;
+            }
+
+            btn.disabled = false;
+            btn.textContent = '🚀 Найти оптимальную плоскость';
+            document.body.classList.remove('animating');
+            isOptimizing = false;
+        }
+
+        function resetPlane() {
+            document.getElementById('w1').value = 0.7;
+            document.getElementById('w2').value = 0.7;
+            document.getElementById('bias').value = 0;
+            updatePlane();
+        }
+
+        // ============ START ============
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SVM — Метод Опорных Векторов</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0a0a12;
+            color: #e8e8e8;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .tagline {
+            font-size: 1.2rem;
+            color: #888;
+        }
+
+        /* Main Idea */
+        .main-idea {
+            background: linear-gradient(135deg, rgba(244, 114, 182, 0.1), rgba(139, 92, 246, 0.1));
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .main-idea h2 {
+            font-size: 1.4rem;
+            margin-bottom: 15px;
+            color: #fff;
+        }
+
+        .main-idea p {
+            color: #aaa;
+            max-width: 700px;
+            margin: 0 auto;
+            font-size: 1.1rem;
+        }
+
+        .main-idea strong {
+            color: #f472b6;
+        }
+
+        /* Layout */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 30px;
+        }
+
+        @media (max-width: 1000px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Canvas area */
+        .canvas-section {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .canvas-header {
+            padding: 15px 20px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .view-tabs {
+            display: flex;
+            gap: 10px;
+        }
+
+        .view-tab {
+            padding: 8px 18px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            color: #888;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .view-tab.active {
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+            border-color: transparent;
+            color: #fff;
+        }
+
+        .view-tab:hover:not(.active) {
+            border-color: rgba(255,255,255,0.3);
+        }
+
+        .canvas-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .action-btn {
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 8px;
+            cursor: pointer;
+            color: #ccc;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .action-btn.danger:hover {
+            background: rgba(239, 68, 68, 0.2);
+            border-color: #ef4444;
+            color: #ef4444;
+        }
+
+        .canvas-container {
+            position: relative;
+            height: 500px;
+            cursor: crosshair;
+        }
+
+        #canvas2d {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #canvas3d {
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+
+        .canvas-hint {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        /* Controls Panel */
+        .controls-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .control-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 20px;
+        }
+
+        .control-card-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-card-title .icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+
+        .control-card-title .icon.pink { background: rgba(244, 114, 182, 0.2); }
+        .control-card-title .icon.purple { background: rgba(139, 92, 246, 0.2); }
+        .control-card-title .icon.blue { background: rgba(59, 130, 246, 0.2); }
+        .control-card-title .icon.green { background: rgba(34, 197, 94, 0.2); }
+
+        /* Class selector */
+        .class-selector {
+            display: flex;
+            gap: 10px;
+        }
+
+        .class-btn {
+            flex: 1;
+            padding: 15px;
+            border-radius: 12px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .class-btn.class-a {
+            background: rgba(59, 130, 246, 0.15);
+            border-color: rgba(59, 130, 246, 0.3);
+            color: #3b82f6;
+        }
+
+        .class-btn.class-b {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: rgba(239, 68, 68, 0.3);
+            color: #ef4444;
+        }
+
+        .class-btn.active {
+            transform: scale(1.02);
+        }
+
+        .class-btn.class-a.active {
+            background: rgba(59, 130, 246, 0.3);
+            border-color: #3b82f6;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+        }
+
+        .class-btn.class-b.active {
+            background: rgba(239, 68, 68, 0.3);
+            border-color: #ef4444;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+        }
+
+        .class-btn-label {
+            font-weight: 700;
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+
+        .class-btn-count {
+            font-size: 0.85rem;
+            opacity: 0.7;
+        }
+
+        /* Sliders */
+        .slider-group {
+            margin-bottom: 20px;
+        }
+
+        .slider-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .slider-label {
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        .slider-value {
+            background: rgba(139, 92, 246, 0.2);
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-weight: 700;
+            color: #a78bfa;
+            font-family: 'Courier New', monospace;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(244, 114, 182, 0.4);
+        }
+
+        .slider-desc {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .stat-item {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+
+        .stat-value.pink { color: #f472b6; }
+        .stat-value.purple { color: #8b5cf6; }
+        .stat-value.blue { color: #3b82f6; }
+        .stat-value.green { color: #22c55e; }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Concepts */
+        .concepts-section {
+            margin-top: 40px;
+        }
+
+        .concepts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .concept-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 25px;
+            transition: all 0.3s;
+        }
+
+        .concept-card:hover {
+            border-color: rgba(244, 114, 182, 0.3);
+            transform: translateY(-3px);
+        }
+
+        .concept-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+        }
+
+        .concept-icon.pink { background: linear-gradient(135deg, rgba(244, 114, 182, 0.2), rgba(244, 114, 182, 0.1)); }
+        .concept-icon.purple { background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(139, 92, 246, 0.1)); }
+        .concept-icon.yellow { background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(245, 158, 11, 0.1)); }
+        .concept-icon.green { background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(34, 197, 94, 0.1)); }
+
+        .concept-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .concept-desc {
+            color: #999;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .concept-desc strong {
+            color: #f472b6;
+        }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            padding: 15px 20px;
+            background: rgba(0,0,0,0.3);
+            border-top: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .legend-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+        }
+
+        .legend-dot.blue { background: #3b82f6; }
+        .legend-dot.red { background: #ef4444; }
+        .legend-dot.green { background: #22c55e; border: 2px solid #fff; }
+
+        .legend-line {
+            width: 30px;
+            height: 3px;
+            border-radius: 2px;
+        }
+
+        .legend-line.pink { background: linear-gradient(90deg, #f472b6, #8b5cf6); }
+        .legend-line.dashed {
+            background: repeating-linear-gradient(90deg, #f472b6, #f472b6 5px, transparent 5px, transparent 10px);
+        }
+
+        /* Formula */
+        .formula-box {
+            background: rgba(0,0,0,0.4);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: 'Courier New', monospace;
+            text-align: center;
+        }
+
+        .formula-main {
+            font-size: 1.2rem;
+            color: #f472b6;
+            margin-bottom: 8px;
+        }
+
+        .formula-desc {
+            font-size: 0.8rem;
+            color: #666;
+        }
+
+        /* Toggle */
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .toggle-row:last-child {
+            border-bottom: none;
+        }
+
+        .toggle-label {
+            font-size: 0.95rem;
+        }
+
+        .toggle-switch {
+            width: 50px;
+            height: 26px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 13px;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(24px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>Support Vector Machine</h1>
+            <p class="tagline">Метод опорных векторов — находим лучшую границу между классами</p>
+        </header>
+
+        <!-- Main Idea -->
+        <div class="main-idea">
+            <h2>Главная идея</h2>
+            <p>
+                SVM ищет <strong>гиперплоскость (hyperplane)</strong>, которая разделяет два класса с <strong>максимальным отступом (margin)</strong>.
+                Чем шире "дорога" между классами — тем лучше модель обобщает на новые данные.
+            </p>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Canvas Section -->
+            <div class="canvas-section">
+                <div class="canvas-header">
+                    <div class="view-tabs">
+                        <div class="view-tab active" onclick="setView('2d')">2D Вид</div>
+                        <div class="view-tab" onclick="setView('3d')">3D Вид</div>
+                    </div>
+                    <div class="canvas-actions">
+                        <button class="action-btn" onclick="generateData()">Сгенерировать</button>
+                        <button class="action-btn danger" onclick="clearData()">Очистить</button>
+                    </div>
+                </div>
+
+                <div class="canvas-container">
+                    <canvas id="canvas2d"></canvas>
+                    <div id="canvas3d"></div>
+                    <div class="canvas-hint">Кликай чтобы добавить точки выбранного класса</div>
+                </div>
+
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-dot blue"></div>
+                        <span>Класс A</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot red"></div>
+                        <span>Класс B</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-dot green"></div>
+                        <span>Опорные векторы (Support Vectors)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line pink"></div>
+                        <span>Гиперплоскость (Hyperplane)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-line dashed"></div>
+                        <span>Отступ (Margin)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls Panel -->
+            <div class="controls-panel">
+                <!-- Class Selector -->
+                <div class="control-card">
+                    <div class="control-card-title">
+                        <div class="icon pink">🎯</div>
+                        Добавить точку
+                    </div>
+                    <div class="class-selector">
+                        <div class="class-btn class-a active" onclick="setClass('a')">
+                            <div class="class-btn-label">Класс A</div>
+                            <div class="class-btn-count" id="countA">0 точек</div>
+                        </div>
+                        <div class="class-btn class-b" onclick="setClass('b')">
+                            <div class="class-btn-label">Класс B</div>
+                            <div class="class-btn-count" id="countB">0 точек</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parameters -->
+                <div class="control-card">
+                    <div class="control-card-title">
+                        <div class="icon purple">⚙️</div>
+                        Параметры SVM
+                    </div>
+
+                    <div class="slider-group">
+                        <div class="slider-header">
+                            <span class="slider-label">C (регуляризация)</span>
+                            <span class="slider-value" id="cValue">1.0</span>
+                        </div>
+                        <input type="range" id="cSlider" min="-2" max="3" step="0.1" value="0" oninput="updateC()">
+                        <div class="slider-desc">
+                            <strong>Маленький C</strong> → широкий margin, допускаем ошибки<br>
+                            <strong>Большой C</strong> → узкий margin, минимум ошибок
+                        </div>
+                    </div>
+
+                    <div class="formula-box">
+                        <div class="formula-main">min ½||w||² + C·Σξᵢ</div>
+                        <div class="formula-desc">Баланс между margin и ошибками</div>
+                    </div>
+                </div>
+
+                <!-- Display Options -->
+                <div class="control-card">
+                    <div class="control-card-title">
+                        <div class="icon blue">👁️</div>
+                        Отображение
+                    </div>
+
+                    <div class="toggle-row">
+                        <span class="toggle-label">Показать отступ (margin)</span>
+                        <div class="toggle-switch active" id="toggleMargin" onclick="toggleOption('margin')"></div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">Опорные векторы (support vectors)</span>
+                        <div class="toggle-switch active" id="toggleSV" onclick="toggleOption('sv')"></div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">Решающая функция (decision function)</span>
+                        <div class="toggle-switch" id="toggleHeatmap" onclick="toggleOption('heatmap')"></div>
+                    </div>
+                </div>
+
+                <!-- Stats -->
+                <div class="control-card">
+                    <div class="control-card-title">
+                        <div class="icon green">📊</div>
+                        Статистика
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value pink" id="statMargin">—</div>
+                            <div class="stat-label">Margin Width</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value purple" id="statSV">0</div>
+                            <div class="stat-label">Support Vectors</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value blue" id="statAccuracy">—</div>
+                            <div class="stat-label">Accuracy</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value green" id="statErrors">0</div>
+                            <div class="stat-label">Errors</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Concepts Section -->
+        <div class="concepts-section">
+            <div class="concepts-grid">
+                <div class="concept-card">
+                    <div class="concept-icon pink">📐</div>
+                    <div class="concept-title">Гиперплоскость <span style="color:#888;font-weight:400">(Hyperplane)</span></div>
+                    <div class="concept-desc">
+                        Линия (в 2D) или плоскость (в 3D+), которая <strong>разделяет классы</strong>.
+                        SVM ищет оптимальную — ту, что максимизирует отступ от обоих классов.
+                    </div>
+                </div>
+
+                <div class="concept-card">
+                    <div class="concept-icon purple">🎯</div>
+                    <div class="concept-title">Опорные векторы <span style="color:#888;font-weight:400">(Support Vectors)</span></div>
+                    <div class="concept-desc">
+                        Точки, которые лежат <strong>на границе margin</strong> или внутри него.
+                        Только они определяют положение гиперплоскости — остальные точки можно убрать!
+                    </div>
+                </div>
+
+                <div class="concept-card">
+                    <div class="concept-icon yellow">📏</div>
+                    <div class="concept-title">Отступ <span style="color:#888;font-weight:400">(Margin)</span></div>
+                    <div class="concept-desc">
+                        "Дорога" между классами. <strong>Чем шире — тем лучше</strong> модель обобщает.
+                        Узкий margin = переобучение, широкий = устойчивость к шуму.
+                    </div>
+                </div>
+
+                <div class="concept-card">
+                    <div class="concept-icon green">⚖️</div>
+                    <div class="concept-title">Параметр C <span style="color:#888;font-weight:400">(Regularization)</span></div>
+                    <div class="concept-desc">
+                        Баланс между <strong>широким margin</strong> и <strong>правильной классификацией</strong>.
+                        Большой C — меньше ошибок, но риск переобучения. Маленький C — больше обобщения.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== STATE ==========
+        let points = [];
+        let currentClass = 'a';
+        let C = 1.0;
+        let showMargin = true;
+        let showSV = true;
+        let showHeatmap = false;
+        let currentView = '2d';
+
+        // SVM result
+        let svmResult = null;
+
+        // Canvas
+        const canvas2d = document.getElementById('canvas2d');
+        const ctx = canvas2d.getContext('2d');
+
+        // Three.js
+        let scene, camera, renderer, controls;
+        let mesh3d = null;
+        let is3DInitialized = false;
+
+        // ========== INITIALIZATION ==========
+        function init() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            canvas2d.addEventListener('click', onCanvasClick);
+
+            generateData();
+        }
+
+        function resizeCanvas() {
+            const container = canvas2d.parentElement;
+            canvas2d.width = container.clientWidth;
+            canvas2d.height = container.clientHeight;
+            draw();
+        }
+
+        // ========== 3D SETUP ==========
+        function init3D() {
+            const container = document.getElementById('canvas3d');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a12);
+
+            camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(3, 3, 3);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 10, 5);
+            scene.add(directionalLight);
+
+            // Grid
+            const gridHelper = new THREE.GridHelper(4, 20, 0x333333, 0x222222);
+            scene.add(gridHelper);
+
+            // Axes
+            const axesHelper = new THREE.AxesHelper(2);
+            scene.add(axesHelper);
+
+            // Mouse controls
+            let isDragging = false;
+            let previousMousePosition = { x: 0, y: 0 };
+
+            renderer.domElement.addEventListener('mousedown', () => isDragging = true);
+            renderer.domElement.addEventListener('mouseup', () => isDragging = false);
+            renderer.domElement.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    const deltaMove = {
+                        x: e.offsetX - previousMousePosition.x,
+                        y: e.offsetY - previousMousePosition.y
+                    };
+
+                    camera.position.x = camera.position.x * Math.cos(deltaMove.x * 0.01) - camera.position.z * Math.sin(deltaMove.x * 0.01);
+                    camera.position.z = camera.position.z * Math.cos(deltaMove.x * 0.01) + camera.position.x * Math.sin(deltaMove.x * 0.01);
+                    camera.position.y += deltaMove.y * 0.02;
+                    camera.position.y = Math.max(0.5, Math.min(5, camera.position.y));
+                    camera.lookAt(0, 0, 0);
+                }
+                previousMousePosition = { x: e.offsetX, y: e.offsetY };
+            });
+
+            animate3D();
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            renderer.render(scene, camera);
+        }
+
+        function update3D() {
+            if (!is3DInitialized) return;
+
+            // Clear old objects (keep lights, grid, axes)
+            scene.children = scene.children.filter(child =>
+                child.type === 'GridHelper' ||
+                child.type === 'AxesHelper' ||
+                child.type === 'AmbientLight' ||
+                child.type === 'DirectionalLight'
+            );
+
+            // Add points as spheres
+            // X, Z = position on 2D plane
+            // Y = decision function value (height)
+            points.forEach((p, i) => {
+                const isSV = svmResult && svmResult.supportVectors.includes(i);
+                const radius = isSV && showSV ? 0.12 : 0.08;
+                const geometry = new THREE.SphereGeometry(radius, 16, 16);
+
+                let color;
+                if (isSV && showSV) {
+                    color = 0x22c55e;
+                } else {
+                    color = p.class === 'a' ? 0x3b82f6 : 0xef4444;
+                }
+
+                const material = new THREE.MeshPhongMaterial({
+                    color,
+                    emissive: color,
+                    emissiveIntensity: 0.3
+                });
+                const sphere = new THREE.Mesh(geometry, material);
+
+                // Map to 3D space: X, Z are position, Y is decision value
+                const x = (p.x - 0.5) * 4;
+                const z = (p.y - 0.5) * 4;
+                const y = svmResult ? svmResult.decision(p.x, p.y) * 0.8 : (p.class === 'a' ? 0.5 : -0.5);
+
+                sphere.position.set(x, y, z);
+                scene.add(sphere);
+
+                // Add vertical line from point to Y=0 plane
+                if (svmResult) {
+                    const lineGeometry = new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(x, 0, z),
+                        new THREE.Vector3(x, y, z)
+                    ]);
+                    const lineMaterial = new THREE.LineBasicMaterial({
+                        color: color,
+                        transparent: true,
+                        opacity: 0.4
+                    });
+                    const line = new THREE.Line(lineGeometry, lineMaterial);
+                    scene.add(line);
+                }
+            });
+
+            // Add hyperplane at Y=0 (the decision boundary)
+            if (svmResult) {
+                // Main hyperplane (Y = 0)
+                const planeGeometry = new THREE.PlaneGeometry(5, 5);
+                const planeMaterial = new THREE.MeshPhongMaterial({
+                    color: 0xf472b6,
+                    transparent: true,
+                    opacity: 0.35,
+                    side: THREE.DoubleSide
+                });
+                const plane = new THREE.Mesh(planeGeometry, planeMaterial);
+                plane.rotation.x = -Math.PI / 2;
+                plane.position.y = 0;
+                scene.add(plane);
+
+                // Add edge glow
+                const edgeGeometry = new THREE.EdgesGeometry(planeGeometry);
+                const edgeMaterial = new THREE.LineBasicMaterial({ color: 0xf472b6, linewidth: 2 });
+                const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
+                edges.rotation.x = -Math.PI / 2;
+                edges.position.y = 0;
+                scene.add(edges);
+
+                // Margin planes at Y = +1 and Y = -1 (scaled)
+                if (showMargin) {
+                    const marginScale = 0.8; // Same scale as decision values
+
+                    // Upper margin (Y = +1)
+                    const upperGeometry = new THREE.PlaneGeometry(5, 5);
+                    const upperMaterial = new THREE.MeshPhongMaterial({
+                        color: 0x3b82f6,
+                        transparent: true,
+                        opacity: 0.15,
+                        side: THREE.DoubleSide
+                    });
+                    const upperPlane = new THREE.Mesh(upperGeometry, upperMaterial);
+                    upperPlane.rotation.x = -Math.PI / 2;
+                    upperPlane.position.y = marginScale;
+                    scene.add(upperPlane);
+
+                    // Lower margin (Y = -1)
+                    const lowerGeometry = new THREE.PlaneGeometry(5, 5);
+                    const lowerMaterial = new THREE.MeshPhongMaterial({
+                        color: 0xef4444,
+                        transparent: true,
+                        opacity: 0.15,
+                        side: THREE.DoubleSide
+                    });
+                    const lowerPlane = new THREE.Mesh(lowerGeometry, lowerMaterial);
+                    lowerPlane.rotation.x = -Math.PI / 2;
+                    lowerPlane.position.y = -marginScale;
+                    scene.add(lowerPlane);
+
+                    // Labels text - margin zone indicator
+                    const marginZoneGeometry = new THREE.BoxGeometry(5, marginScale * 2, 5);
+                    const marginZoneMaterial = new THREE.MeshPhongMaterial({
+                        color: 0xf472b6,
+                        transparent: true,
+                        opacity: 0.05,
+                        side: THREE.DoubleSide
+                    });
+                    const marginZone = new THREE.Mesh(marginZoneGeometry, marginZoneMaterial);
+                    marginZone.position.y = 0;
+                    scene.add(marginZone);
+                }
+            }
+        }
+
+        // ========== VIEW SWITCHING ==========
+        function setView(view) {
+            currentView = view;
+            document.querySelectorAll('.view-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.textContent.toLowerCase().includes(view));
+            });
+
+            canvas2d.style.display = view === '2d' ? 'block' : 'none';
+            document.getElementById('canvas3d').style.display = view === '3d' ? 'block' : 'none';
+
+            if (view === '3d') {
+                // Small delay to let browser calculate dimensions
+                setTimeout(() => {
+                    if (!is3DInitialized) {
+                        init3D();
+                        is3DInitialized = true;
+                    } else {
+                        // Resize renderer when switching back to 3D
+                        const container = document.getElementById('canvas3d');
+                        renderer.setSize(container.clientWidth, container.clientHeight);
+                        camera.aspect = container.clientWidth / container.clientHeight;
+                        camera.updateProjectionMatrix();
+                    }
+                    update3D();
+                }, 50);
+            }
+        }
+
+        // ========== CLASS SELECTION ==========
+        function setClass(cls) {
+            currentClass = cls;
+            document.querySelectorAll('.class-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.classList.contains(`class-${cls}`));
+            });
+        }
+
+        function updateCounts() {
+            const countA = points.filter(p => p.class === 'a').length;
+            const countB = points.filter(p => p.class === 'b').length;
+            document.getElementById('countA').textContent = `${countA} точек`;
+            document.getElementById('countB').textContent = `${countB} точек`;
+        }
+
+        // ========== CANVAS INTERACTION ==========
+        function onCanvasClick(e) {
+            const rect = canvas2d.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / canvas2d.width;
+            const y = (e.clientY - rect.top) / canvas2d.height;
+
+            points.push({ x, y, class: currentClass });
+            updateCounts();
+            trainSVM();
+            draw();
+
+            if (currentView === '3d') update3D();
+        }
+
+        // ========== DATA GENERATION ==========
+        function generateData() {
+            points = [];
+
+            // Class A (top-left cluster)
+            for (let i = 0; i < 15; i++) {
+                points.push({
+                    x: 0.2 + Math.random() * 0.25,
+                    y: 0.2 + Math.random() * 0.25,
+                    class: 'a'
+                });
+            }
+
+            // Class B (bottom-right cluster)
+            for (let i = 0; i < 15; i++) {
+                points.push({
+                    x: 0.55 + Math.random() * 0.25,
+                    y: 0.55 + Math.random() * 0.25,
+                    class: 'b'
+                });
+            }
+
+            updateCounts();
+            trainSVM();
+            draw();
+            if (currentView === '3d') update3D();
+        }
+
+        function clearData() {
+            points = [];
+            svmResult = null;
+            updateCounts();
+            updateStats();
+            draw();
+            if (currentView === '3d') update3D();
+        }
+
+        // ========== SVM TRAINING ==========
+        function trainSVM() {
+            if (points.length < 2) {
+                svmResult = null;
+                updateStats();
+                return;
+            }
+
+            const classA = points.filter(p => p.class === 'a');
+            const classB = points.filter(p => p.class === 'b');
+
+            if (classA.length === 0 || classB.length === 0) {
+                svmResult = null;
+                updateStats();
+                return;
+            }
+
+            // Simple linear SVM using gradient descent
+            let w = [Math.random() - 0.5, Math.random() - 0.5];
+            let b = 0;
+
+            const learningRate = 0.01;
+            const iterations = 1000;
+
+            for (let iter = 0; iter < iterations; iter++) {
+                for (const p of points) {
+                    const y = p.class === 'a' ? 1 : -1;
+                    const decision = w[0] * p.x + w[1] * p.y + b;
+
+                    if (y * decision < 1) {
+                        // Misclassified or within margin
+                        w[0] += learningRate * (C * y * p.x - w[0] / iterations);
+                        w[1] += learningRate * (C * y * p.y - w[1] / iterations);
+                        b += learningRate * C * y;
+                    } else {
+                        // Correctly classified
+                        w[0] -= learningRate * w[0] / iterations;
+                        w[1] -= learningRate * w[1] / iterations;
+                    }
+                }
+            }
+
+            // Normalize
+            const norm = Math.sqrt(w[0] * w[0] + w[1] * w[1]);
+
+            // Find support vectors
+            const supportVectors = [];
+            points.forEach((p, i) => {
+                const y = p.class === 'a' ? 1 : -1;
+                const decision = w[0] * p.x + w[1] * p.y + b;
+                if (Math.abs(y * decision - 1) < 0.3 || y * decision < 1) {
+                    supportVectors.push(i);
+                }
+            });
+
+            // Calculate margin width
+            const marginWidth = norm > 0.001 ? 2 / norm : 0;
+
+            // Count errors
+            let errors = 0;
+            points.forEach(p => {
+                const y = p.class === 'a' ? 1 : -1;
+                const pred = w[0] * p.x + w[1] * p.y + b;
+                if (y * pred < 0) errors++;
+            });
+
+            svmResult = {
+                w,
+                b,
+                norm,
+                marginWidth,
+                supportVectors,
+                errors,
+                decision: (x, y) => w[0] * x + w[1] * y + b
+            };
+
+            updateStats();
+        }
+
+        function updateStats() {
+            if (!svmResult) {
+                document.getElementById('statMargin').textContent = '—';
+                document.getElementById('statSV').textContent = '0';
+                document.getElementById('statAccuracy').textContent = '—';
+                document.getElementById('statErrors').textContent = '0';
+                return;
+            }
+
+            document.getElementById('statMargin').textContent = svmResult.marginWidth.toFixed(2);
+            document.getElementById('statSV').textContent = svmResult.supportVectors.length;
+            const accuracy = points.length > 0 ? ((points.length - svmResult.errors) / points.length * 100).toFixed(0) + '%' : '—';
+            document.getElementById('statAccuracy').textContent = accuracy;
+            document.getElementById('statErrors').textContent = svmResult.errors;
+        }
+
+        // ========== PARAMETER UPDATES ==========
+        function updateC() {
+            const slider = document.getElementById('cSlider');
+            C = Math.pow(10, parseFloat(slider.value));
+            document.getElementById('cValue').textContent = C.toFixed(C < 1 ? 2 : 1);
+            trainSVM();
+            draw();
+            if (currentView === '3d') update3D();
+        }
+
+        function toggleOption(option) {
+            const toggle = document.getElementById(`toggle${option.charAt(0).toUpperCase() + option.slice(1)}`);
+
+            if (option === 'margin') {
+                showMargin = !showMargin;
+                toggle.classList.toggle('active', showMargin);
+            } else if (option === 'sv') {
+                showSV = !showSV;
+                toggle.classList.toggle('active', showSV);
+            } else if (option === 'heatmap') {
+                showHeatmap = !showHeatmap;
+                toggle.classList.toggle('active', showHeatmap);
+            }
+
+            draw();
+            if (currentView === '3d') update3D();
+        }
+
+        // ========== 2D DRAWING ==========
+        function draw() {
+            const w = canvas2d.width;
+            const h = canvas2d.height;
+
+            ctx.fillStyle = '#0f0f1a';
+            ctx.fillRect(0, 0, w, h);
+
+            // Draw grid
+            ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 10; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * w / 10, 0);
+                ctx.lineTo(i * w / 10, h);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(0, i * h / 10);
+                ctx.lineTo(w, i * h / 10);
+                ctx.stroke();
+            }
+
+            // Draw heatmap
+            if (showHeatmap && svmResult) {
+                const imageData = ctx.createImageData(w, h);
+                for (let py = 0; py < h; py++) {
+                    for (let px = 0; px < w; px++) {
+                        const x = px / w;
+                        const y = py / h;
+                        const decision = svmResult.decision(x, y);
+                        const idx = (py * w + px) * 4;
+
+                        const intensity = Math.min(Math.abs(decision) * 0.5, 1);
+
+                        if (decision > 0) {
+                            // Class A region (blue)
+                            imageData.data[idx] = 59;
+                            imageData.data[idx + 1] = 130;
+                            imageData.data[idx + 2] = 246;
+                        } else {
+                            // Class B region (red)
+                            imageData.data[idx] = 239;
+                            imageData.data[idx + 1] = 68;
+                            imageData.data[idx + 2] = 68;
+                        }
+                        imageData.data[idx + 3] = intensity * 80;
+                    }
+                }
+                ctx.putImageData(imageData, 0, 0);
+            }
+
+            // Draw SVM result
+            if (svmResult) {
+                const { w: weights, b, norm } = svmResult;
+
+                // Draw margin area
+                if (showMargin && norm > 0.001) {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(244, 114, 182, 0.08)';
+
+                    // Calculate margin boundaries
+                    const marginDist = 1 / norm;
+
+                    ctx.beginPath();
+                    // Draw filled margin area
+                    for (let x = 0; x <= w; x++) {
+                        const px = x / w;
+                        // Upper margin line: w·x + b = 1
+                        const y1 = (1 - weights[0] * px - b) / weights[1];
+                        ctx.lineTo(x, y1 * h);
+                    }
+                    for (let x = w; x >= 0; x--) {
+                        const px = x / w;
+                        // Lower margin line: w·x + b = -1
+                        const y2 = (-1 - weights[0] * px - b) / weights[1];
+                        ctx.lineTo(x, y2 * h);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Draw margin lines (dashed)
+                    ctx.strokeStyle = 'rgba(244, 114, 182, 0.4)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([8, 8]);
+
+                    // Upper margin
+                    ctx.beginPath();
+                    let y1Start = (1 - weights[0] * 0 - b) / weights[1];
+                    let y1End = (1 - weights[0] * 1 - b) / weights[1];
+                    ctx.moveTo(0, y1Start * h);
+                    ctx.lineTo(w, y1End * h);
+                    ctx.stroke();
+
+                    // Lower margin
+                    ctx.beginPath();
+                    let y2Start = (-1 - weights[0] * 0 - b) / weights[1];
+                    let y2End = (-1 - weights[0] * 1 - b) / weights[1];
+                    ctx.moveTo(0, y2Start * h);
+                    ctx.lineTo(w, y2End * h);
+                    ctx.stroke();
+
+                    ctx.setLineDash([]);
+                    ctx.restore();
+                }
+
+                // Draw decision boundary (hyperplane)
+                ctx.strokeStyle = '#f472b6';
+                ctx.lineWidth = 3;
+                ctx.shadowColor = '#f472b6';
+                ctx.shadowBlur = 10;
+
+                ctx.beginPath();
+                // Line: w[0]*x + w[1]*y + b = 0 → y = (-w[0]*x - b) / w[1]
+                const yStart = (-weights[0] * 0 - b) / weights[1];
+                const yEnd = (-weights[0] * 1 - b) / weights[1];
+                ctx.moveTo(0, yStart * h);
+                ctx.lineTo(w, yEnd * h);
+                ctx.stroke();
+
+                ctx.shadowBlur = 0;
+            }
+
+            // Draw points
+            points.forEach((p, i) => {
+                const x = p.x * w;
+                const y = p.y * h;
+                const isSV = svmResult && svmResult.supportVectors.includes(i);
+                const radius = isSV && showSV ? 12 : 8;
+
+                // Outer ring for support vectors
+                if (isSV && showSV) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, radius + 4, 0, Math.PI * 2);
+                    ctx.strokeStyle = '#22c55e';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+
+                // Point fill
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+
+                const gradient = ctx.createRadialGradient(x - 2, y - 2, 0, x, y, radius);
+                if (p.class === 'a') {
+                    gradient.addColorStop(0, '#60a5fa');
+                    gradient.addColorStop(1, '#3b82f6');
+                } else {
+                    gradient.addColorStop(0, '#f87171');
+                    gradient.addColorStop(1, '#ef4444');
+                }
+                ctx.fillStyle = gradient;
+                ctx.fill();
+
+                // Border
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            });
+        }
+
+        // ========== START ==========
+        init();
+    </script>
+</body>
+</html>

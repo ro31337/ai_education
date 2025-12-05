@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TF-IDF + Linear SVM Text Classifier</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0a0a12;
+            color: #e8e8e8;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+
+        h1 .tfidf {
+            background: linear-gradient(135deg, #3b82f6, #06b6d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        h1 .plus { color: #666; }
+
+        h1 .svm {
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .tagline {
+            font-size: 1.1rem;
+            color: #888;
+        }
+
+        .main-idea {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(139, 92, 246, 0.1));
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 35px;
+            text-align: center;
+        }
+
+        .main-idea p {
+            color: #aaa;
+            font-size: 1.05rem;
+        }
+
+        .main-idea strong {
+            color: #8b5cf6;
+        }
+
+        .pipeline-flow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .flow-step {
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .flow-step.dom { background: rgba(34, 197, 94, 0.2); border: 2px solid #22c55e; color: #22c55e; }
+        .flow-step.text { background: rgba(59, 130, 246, 0.2); border: 2px solid #3b82f6; color: #3b82f6; }
+        .flow-step.tfidf { background: rgba(6, 182, 212, 0.2); border: 2px solid #06b6d4; color: #06b6d4; }
+        .flow-step.svm { background: rgba(139, 92, 246, 0.2); border: 2px solid #8b5cf6; color: #8b5cf6; }
+        .flow-step.output { background: rgba(244, 114, 182, 0.2); border: 2px solid #f472b6; color: #f472b6; }
+
+        .flow-step.active {
+            transform: scale(1.1);
+            box-shadow: 0 0 25px currentColor;
+        }
+
+        .flow-arrow {
+            color: #444;
+            font-size: 1.2rem;
+        }
+
+        .main-layout {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 1000px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 15px 20px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-header .icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+
+        .card-header .icon.green { background: rgba(34, 197, 94, 0.2); }
+        .card-header .icon.blue { background: rgba(59, 130, 246, 0.2); }
+        .card-header .icon.cyan { background: rgba(6, 182, 212, 0.2); }
+        .card-header .icon.purple { background: rgba(139, 92, 246, 0.2); }
+        .card-header .icon.pink { background: rgba(244, 114, 182, 0.2); }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        /* Browser mockup */
+        .browser-mockup {
+            background: #1a1a2e;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .browser-bar {
+            background: #252540;
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .browser-dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .browser-dots span {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .browser-dots span:nth-child(1) { background: #ff5f57; }
+        .browser-dots span:nth-child(2) { background: #ffbd2e; }
+        .browser-dots span:nth-child(3) { background: #28c840; }
+
+        .browser-url {
+            flex: 1;
+            background: rgba(0,0,0,0.3);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            color: #888;
+            font-family: monospace;
+        }
+
+        .browser-content {
+            padding: 20px;
+            min-height: 200px;
+        }
+
+        .page-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #fff;
+        }
+
+        .page-heading {
+            font-size: 1rem;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+
+        .page-text {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
+
+        .page-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .page-btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            cursor: default;
+        }
+
+        .page-btn.primary {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: #fff;
+        }
+
+        .page-btn.secondary {
+            background: rgba(255,255,255,0.1);
+            color: #aaa;
+        }
+
+        /* Preset selector */
+        .preset-selector {
+            margin-bottom: 20px;
+        }
+
+        .preset-selector label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        .preset-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .preset-btn {
+            padding: 10px 18px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            cursor: pointer;
+            color: #ccc;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+        .preset-btn:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: rgba(255,255,255,0.3);
+        }
+
+        .preset-btn.active {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-color: transparent;
+            color: #fff;
+        }
+
+        .classify-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .classify-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(139, 92, 246, 0.3);
+        }
+
+        .classify-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Pipeline visualization */
+        .pipeline-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .stage {
+            opacity: 0.3;
+            transition: opacity 0.5s, transform 0.5s;
+            transform: translateX(-20px);
+        }
+
+        .stage.active {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .stage.completed {
+            opacity: 0.7;
+        }
+
+        /* Extracted text stage */
+        .extracted-features {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+        }
+
+        .feature-item {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 10px;
+            padding: 12px;
+            opacity: 0;
+            transform: scale(0.9);
+            transition: all 0.3s;
+        }
+
+        .feature-item.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .feature-label {
+            font-size: 0.75rem;
+            color: #3b82f6;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .feature-value {
+            font-size: 0.85rem;
+            color: #ccc;
+            word-break: break-word;
+        }
+
+        /* TF-IDF vector visualization */
+        .tfidf-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 15px;
+        }
+
+        .tfidf-cell {
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            opacity: 0;
+            transform: scale(0);
+            transition: all 0.3s;
+        }
+
+        .tfidf-cell.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .tfidf-cell .token {
+            font-weight: 600;
+            margin-bottom: 2px;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .tfidf-cell .weight {
+            font-family: monospace;
+            font-size: 0.6rem;
+            opacity: 0.8;
+        }
+
+        .sparse-note {
+            font-size: 0.8rem;
+            color: #666;
+            text-align: center;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+        }
+
+        .sparse-note em {
+            color: #06b6d4;
+        }
+
+        /* SVM visualization */
+        .svm-viz {
+            position: relative;
+            height: 200px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+
+        .svm-canvas {
+            width: 100%;
+            height: 100%;
+        }
+
+        .svm-labels {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .svm-label.ai { color: #f472b6; }
+        .svm-label.normal { color: #22c55e; }
+
+        .decision-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .decision-box {
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .decision-box.ai {
+            background: rgba(244, 114, 182, 0.1);
+            border: 2px solid rgba(244, 114, 182, 0.3);
+        }
+
+        .decision-box.normal {
+            background: rgba(34, 197, 94, 0.1);
+            border: 2px solid rgba(34, 197, 94, 0.3);
+        }
+
+        .decision-box.selected.ai {
+            background: rgba(244, 114, 182, 0.2);
+            border-color: #f472b6;
+            box-shadow: 0 0 25px rgba(244, 114, 182, 0.3);
+        }
+
+        .decision-box.selected.normal {
+            background: rgba(34, 197, 94, 0.2);
+            border-color: #22c55e;
+            box-shadow: 0 0 25px rgba(34, 197, 94, 0.3);
+        }
+
+        .decision-box .label {
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .decision-box.ai .label { color: #f472b6; }
+        .decision-box.normal .label { color: #22c55e; }
+
+        .decision-box .score {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        /* Result */
+        .result-card {
+            text-align: center;
+            padding: 30px;
+        }
+
+        .result-badge {
+            display: inline-block;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .result-badge.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .result-badge.ai_tool {
+            background: linear-gradient(135deg, #f472b6, #8b5cf6);
+            box-shadow: 0 10px 40px rgba(244, 114, 182, 0.4);
+        }
+
+        .result-badge.normal_site {
+            background: linear-gradient(135deg, #22c55e, #06b6d4);
+            box-shadow: 0 10px 40px rgba(34, 197, 94, 0.4);
+        }
+
+        .result-confidence {
+            font-size: 0.95rem;
+            color: #888;
+            opacity: 0;
+            transition: opacity 0.5s 0.3s;
+        }
+
+        .result-confidence.visible {
+            opacity: 1;
+        }
+
+        .result-confidence strong {
+            color: #fff;
+        }
+
+        /* Animations */
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes flowLine {
+            0% { stroke-dashoffset: 100; }
+            100% { stroke-dashoffset: 0; }
+        }
+
+        .processing {
+            animation: pulse 0.8s ease-in-out infinite;
+        }
+
+        /* Reset button */
+        .reset-btn {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            color: #888;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .reset-btn:hover {
+            background: rgba(255,255,255,0.15);
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><span class="tfidf">TF-IDF</span> <span class="plus">+</span> <span class="svm">Linear SVM</span></h1>
+            <p class="tagline">Web Page Classification: AI Tool vs Normal Site</p>
+        </header>
+
+        <div class="main-idea">
+            <p>
+                This visualization demonstrates a <strong>classic machine learning pipeline</strong> that classifies web pages
+                by extracting text from the DOM, converting it to TF-IDF features, and using a Linear SVM to predict
+                whether the page is an <strong>AI tool interface</strong> or a <strong>regular website</strong>.
+            </p>
+            <div class="pipeline-flow">
+                <div class="flow-step dom" id="flow-dom">DOM</div>
+                <span class="flow-arrow">→</span>
+                <div class="flow-step text" id="flow-text">Text</div>
+                <span class="flow-arrow">→</span>
+                <div class="flow-step tfidf" id="flow-tfidf">TF-IDF</div>
+                <span class="flow-arrow">→</span>
+                <div class="flow-step svm" id="flow-svm">SVM</div>
+                <span class="flow-arrow">→</span>
+                <div class="flow-step output" id="flow-output">Label</div>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <!-- Left: Input -->
+            <div class="input-section">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="icon green">🌐</div>
+                        <span>Input: Web Page</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="preset-selector">
+                            <label>Select a sample page:</label>
+                            <div class="preset-buttons">
+                                <button class="preset-btn active" data-preset="chatgpt">ChatGPT</button>
+                                <button class="preset-btn" data-preset="claude">Claude</button>
+                                <button class="preset-btn" data-preset="shop">E-Shop</button>
+                                <button class="preset-btn" data-preset="docs">Docs</button>
+                                <button class="preset-btn" data-preset="news">News</button>
+                            </div>
+                        </div>
+
+                        <div class="browser-mockup" id="browser">
+                            <div class="browser-bar">
+                                <div class="browser-dots">
+                                    <span></span><span></span><span></span>
+                                </div>
+                                <div class="browser-url" id="page-url">chat.openai.com</div>
+                            </div>
+                            <div class="browser-content" id="page-content">
+                                <!-- Content will be filled by JS -->
+                            </div>
+                        </div>
+
+                        <button class="classify-btn" id="classify-btn">
+                            Run Classification Pipeline
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Pipeline -->
+            <div class="pipeline-container">
+                <!-- Stage 1: Text Extraction -->
+                <div class="card stage" id="stage-extract">
+                    <div class="card-header">
+                        <div class="icon blue">📝</div>
+                        <span>Step 1: Text Extraction</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="extracted-features" id="extracted-features">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stage 2: TF-IDF -->
+                <div class="card stage" id="stage-tfidf">
+                    <div class="card-header">
+                        <div class="icon cyan">🔢</div>
+                        <span>Step 2: TF-IDF Vectorization</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="tfidf-grid" id="tfidf-grid">
+                            <!-- Filled by JS -->
+                        </div>
+                        <div class="sparse-note">
+                            Showing <em>top weighted tokens</em> from a sparse vector with <em>thousands of dimensions</em>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stage 3: SVM -->
+                <div class="card stage" id="stage-svm">
+                    <div class="card-header">
+                        <div class="icon purple">⚖️</div>
+                        <span>Step 3: Linear SVM Classification</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="svm-viz">
+                            <canvas class="svm-canvas" id="svm-canvas"></canvas>
+                            <div class="svm-labels">
+                                <span class="svm-label ai">ai_tool</span>
+                                <span class="svm-label normal">normal_site</span>
+                            </div>
+                        </div>
+                        <div class="decision-info">
+                            <div class="decision-box ai" id="score-ai">
+                                <div class="label">ai_tool</div>
+                                <div class="score" id="score-ai-value">—</div>
+                            </div>
+                            <div class="decision-box normal" id="score-normal">
+                                <div class="label">normal_site</div>
+                                <div class="score" id="score-normal-value">—</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stage 4: Result -->
+                <div class="card stage" id="stage-result">
+                    <div class="card-header">
+                        <div class="icon pink">🎯</div>
+                        <span>Result: Prediction</span>
+                    </div>
+                    <div class="card-body result-card">
+                        <div class="result-badge" id="result-badge">—</div>
+                        <div class="result-confidence" id="result-confidence">
+                            Confidence: <strong id="confidence-value">—</strong>
+                        </div>
+                        <button class="reset-btn" id="reset-btn" style="display: none;">
+                            Reset & Try Another
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Page presets
+        const pagePresets = {
+            chatgpt: {
+                url: 'chat.openai.com',
+                title: 'ChatGPT',
+                headings: ['New chat', 'GPT-4o'],
+                text: 'How can I help you today? Send a message to start a conversation with AI.',
+                buttons: ['Send', 'New Chat', 'Upgrade to Plus'],
+                label: 'ai_tool',
+                tokens: {
+                    'chat': 0.85, 'gpt': 0.92, 'message': 0.71, 'send': 0.68,
+                    'ai': 0.88, 'conversation': 0.65, 'openai': 0.90, 'upgrade': 0.45,
+                    'plus': 0.42, 'new': 0.35, 'help': 0.55, 'today': 0.25
+                }
+            },
+            claude: {
+                url: 'claude.ai/chat',
+                title: 'Claude',
+                headings: ['Start a new conversation', 'Claude 3.5 Sonnet'],
+                text: 'I\'m Claude, an AI assistant made by Anthropic. How can I help you?',
+                buttons: ['Send', 'New Conversation', 'Attach File'],
+                label: 'ai_tool',
+                tokens: {
+                    'claude': 0.94, 'anthropic': 0.91, 'assistant': 0.82, 'ai': 0.88,
+                    'conversation': 0.72, 'send': 0.68, 'sonnet': 0.75, 'help': 0.55,
+                    'new': 0.35, 'file': 0.40, 'attach': 0.38, 'made': 0.20
+                }
+            },
+            shop: {
+                url: 'shop.example.com/products',
+                title: 'Amazing Deals - Online Store',
+                headings: ['Featured Products', 'Summer Sale - 50% Off'],
+                text: 'Free shipping on orders over $50. Browse thousands of products from top brands.',
+                buttons: ['Add to Cart', 'Buy Now', 'View Details'],
+                label: 'normal_site',
+                tokens: {
+                    'products': 0.78, 'sale': 0.82, 'shipping': 0.75, 'cart': 0.85,
+                    'buy': 0.80, 'shop': 0.72, 'deals': 0.68, 'brands': 0.55,
+                    'free': 0.50, 'orders': 0.62, 'browse': 0.45, 'featured': 0.40
+                }
+            },
+            docs: {
+                url: 'docs.reactjs.org',
+                title: 'React Documentation',
+                headings: ['Quick Start', 'Installation'],
+                text: 'React is a JavaScript library for building user interfaces. Learn the basics in our tutorial.',
+                buttons: ['Get Started', 'Learn More', 'API Reference'],
+                label: 'normal_site',
+                tokens: {
+                    'react': 0.90, 'javascript': 0.75, 'library': 0.65, 'tutorial': 0.70,
+                    'documentation': 0.85, 'api': 0.72, 'installation': 0.68, 'learn': 0.58,
+                    'building': 0.45, 'interfaces': 0.52, 'reference': 0.60, 'basics': 0.42
+                }
+            },
+            news: {
+                url: 'news.example.com/tech',
+                title: 'Tech News Today',
+                headings: ['Breaking: Market Update', 'Top Stories'],
+                text: 'Stay informed with the latest technology news, reviews, and analysis from around the world.',
+                buttons: ['Read More', 'Subscribe', 'Share'],
+                label: 'normal_site',
+                tokens: {
+                    'news': 0.88, 'technology': 0.75, 'breaking': 0.72, 'stories': 0.65,
+                    'latest': 0.60, 'reviews': 0.58, 'analysis': 0.55, 'subscribe': 0.70,
+                    'world': 0.42, 'informed': 0.48, 'market': 0.52, 'share': 0.45
+                }
+            }
+        };
+
+        let currentPreset = 'chatgpt';
+        let isRunning = false;
+
+        // DOM elements
+        const presetButtons = document.querySelectorAll('.preset-btn');
+        const pageUrl = document.getElementById('page-url');
+        const pageContent = document.getElementById('page-content');
+        const classifyBtn = document.getElementById('classify-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const flowSteps = {
+            dom: document.getElementById('flow-dom'),
+            text: document.getElementById('flow-text'),
+            tfidf: document.getElementById('flow-tfidf'),
+            svm: document.getElementById('flow-svm'),
+            output: document.getElementById('flow-output')
+        };
+        const stages = {
+            extract: document.getElementById('stage-extract'),
+            tfidf: document.getElementById('stage-tfidf'),
+            svm: document.getElementById('stage-svm'),
+            result: document.getElementById('stage-result')
+        };
+
+        // Render page preview
+        function renderPage(preset) {
+            const data = pagePresets[preset];
+            pageUrl.textContent = data.url;
+
+            pageContent.innerHTML = `
+                <div class="page-title">${data.title}</div>
+                ${data.headings.map(h => `<div class="page-heading">${h}</div>`).join('')}
+                <p class="page-text">${data.text}</p>
+                <div class="page-buttons">
+                    ${data.buttons.map((b, i) =>
+                        `<div class="page-btn ${i === 0 ? 'primary' : 'secondary'}">${b}</div>`
+                    ).join('')}
+                </div>
+            `;
+        }
+
+        // Initialize
+        renderPage(currentPreset);
+
+        // Preset selection
+        presetButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (isRunning) return;
+
+                presetButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentPreset = btn.dataset.preset;
+                renderPage(currentPreset);
+                resetPipeline();
+            });
+        });
+
+        // Reset pipeline
+        function resetPipeline() {
+            Object.values(flowSteps).forEach(s => s.classList.remove('active'));
+            Object.values(stages).forEach(s => {
+                s.classList.remove('active', 'completed');
+            });
+
+            document.getElementById('extracted-features').innerHTML = '';
+            document.getElementById('tfidf-grid').innerHTML = '';
+            document.getElementById('score-ai-value').textContent = '—';
+            document.getElementById('score-normal-value').textContent = '—';
+            document.getElementById('score-ai').classList.remove('selected');
+            document.getElementById('score-normal').classList.remove('selected');
+
+            const resultBadge = document.getElementById('result-badge');
+            resultBadge.className = 'result-badge';
+            resultBadge.textContent = '—';
+
+            document.getElementById('result-confidence').classList.remove('visible');
+            resetBtn.style.display = 'none';
+            classifyBtn.disabled = false;
+
+            // Reset SVM canvas
+            const canvas = document.getElementById('svm-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Utility: delay
+        const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        // Run classification pipeline
+        async function runPipeline() {
+            if (isRunning) return;
+            isRunning = true;
+            classifyBtn.disabled = true;
+
+            const data = pagePresets[currentPreset];
+
+            // Stage 0: DOM highlight
+            flowSteps.dom.classList.add('active');
+            document.getElementById('browser').classList.add('processing');
+            await delay(600);
+            document.getElementById('browser').classList.remove('processing');
+            flowSteps.dom.classList.remove('active');
+
+            // Stage 1: Text extraction
+            flowSteps.text.classList.add('active');
+            stages.extract.classList.add('active');
+
+            const features = [
+                { label: 'Title', value: data.title },
+                { label: 'URL', value: data.url },
+                { label: 'Headings', value: data.headings.join(', ') },
+                { label: 'Body Text', value: data.text.substring(0, 60) + '...' },
+                { label: 'Buttons', value: data.buttons.join(', ') }
+            ];
+
+            const featuresContainer = document.getElementById('extracted-features');
+            featuresContainer.innerHTML = features.map(f => `
+                <div class="feature-item">
+                    <div class="feature-label">${f.label}</div>
+                    <div class="feature-value">${f.value}</div>
+                </div>
+            `).join('');
+
+            const featureItems = featuresContainer.querySelectorAll('.feature-item');
+            for (let i = 0; i < featureItems.length; i++) {
+                await delay(150);
+                featureItems[i].classList.add('visible');
+            }
+
+            await delay(400);
+            flowSteps.text.classList.remove('active');
+            stages.extract.classList.remove('active');
+            stages.extract.classList.add('completed');
+
+            // Stage 2: TF-IDF
+            flowSteps.tfidf.classList.add('active');
+            stages.tfidf.classList.add('active');
+
+            const tfidfGrid = document.getElementById('tfidf-grid');
+            const tokens = Object.entries(data.tokens).sort((a, b) => b[1] - a[1]);
+
+            tfidfGrid.innerHTML = tokens.map(([token, weight]) => {
+                const hue = weight > 0.7 ? 180 : (weight > 0.5 ? 200 : 220);
+                const lightness = 20 + weight * 30;
+                const borderLight = 30 + weight * 40;
+                return `
+                    <div class="tfidf-cell" style="
+                        background: hsl(${hue}, 70%, ${lightness}%);
+                        border: 2px solid hsl(${hue}, 70%, ${borderLight}%);
+                        color: hsl(${hue}, 70%, ${70 + weight * 20}%);
+                    ">
+                        <span class="token">${token}</span>
+                        <span class="weight">${weight.toFixed(2)}</span>
+                    </div>
+                `;
+            }).join('');
+
+            const tfidfCells = tfidfGrid.querySelectorAll('.tfidf-cell');
+            for (let i = 0; i < tfidfCells.length; i++) {
+                await delay(80);
+                tfidfCells[i].classList.add('visible');
+            }
+
+            await delay(400);
+            flowSteps.tfidf.classList.remove('active');
+            stages.tfidf.classList.remove('active');
+            stages.tfidf.classList.add('completed');
+
+            // Stage 3: SVM
+            flowSteps.svm.classList.add('active');
+            stages.svm.classList.add('active');
+
+            await animateSVM(data.label);
+
+            // Calculate scores (simulated)
+            const isAI = data.label === 'ai_tool';
+            const aiScore = isAI ? (0.7 + Math.random() * 0.25) : (0.15 + Math.random() * 0.2);
+            const normalScore = 1 - aiScore;
+
+            await delay(300);
+            document.getElementById('score-ai-value').textContent = (aiScore * 100).toFixed(1) + '%';
+            document.getElementById('score-normal-value').textContent = (normalScore * 100).toFixed(1) + '%';
+
+            await delay(200);
+            if (isAI) {
+                document.getElementById('score-ai').classList.add('selected');
+            } else {
+                document.getElementById('score-normal').classList.add('selected');
+            }
+
+            await delay(400);
+            flowSteps.svm.classList.remove('active');
+            stages.svm.classList.remove('active');
+            stages.svm.classList.add('completed');
+
+            // Stage 4: Result
+            flowSteps.output.classList.add('active');
+            stages.result.classList.add('active');
+
+            const resultBadge = document.getElementById('result-badge');
+            resultBadge.textContent = data.label;
+            resultBadge.classList.add(data.label);
+
+            await delay(100);
+            resultBadge.classList.add('visible');
+
+            await delay(300);
+            document.getElementById('confidence-value').textContent =
+                ((isAI ? aiScore : normalScore) * 100).toFixed(1) + '%';
+            document.getElementById('result-confidence').classList.add('visible');
+
+            resetBtn.style.display = 'inline-block';
+            isRunning = false;
+        }
+
+        // SVM canvas animation
+        async function animateSVM(label) {
+            const canvas = document.getElementById('svm-canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Set canvas size
+            canvas.width = canvas.offsetWidth * 2;
+            canvas.height = canvas.offsetHeight * 2;
+            ctx.scale(2, 2);
+
+            const width = canvas.offsetWidth;
+            const height = canvas.offsetHeight;
+
+            // Colors
+            const aiColor = '#f472b6';
+            const normalColor = '#22c55e';
+            const lineColor = '#8b5cf6';
+
+            // Generate sample points
+            const aiPoints = [];
+            const normalPoints = [];
+
+            for (let i = 0; i < 15; i++) {
+                aiPoints.push({
+                    x: 30 + Math.random() * (width * 0.35),
+                    y: 30 + Math.random() * (height - 60)
+                });
+                normalPoints.push({
+                    x: width * 0.6 + Math.random() * (width * 0.35 - 30),
+                    y: 30 + Math.random() * (height - 60)
+                });
+            }
+
+            // Draw points with animation
+            const allPoints = [
+                ...aiPoints.map(p => ({ ...p, type: 'ai' })),
+                ...normalPoints.map(p => ({ ...p, type: 'normal' }))
+            ].sort(() => Math.random() - 0.5);
+
+            for (const point of allPoints) {
+                ctx.beginPath();
+                ctx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+                ctx.fillStyle = point.type === 'ai' ? aiColor : normalColor;
+                ctx.globalAlpha = 0.7;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                await delay(30);
+            }
+
+            // Draw separating hyperplane
+            await delay(200);
+
+            const lineX = width * 0.48;
+            let currentY = 0;
+
+            ctx.strokeStyle = lineColor;
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 4]);
+
+            while (currentY < height) {
+                ctx.beginPath();
+                ctx.moveTo(lineX, 0);
+                ctx.lineTo(lineX, currentY);
+                ctx.stroke();
+                currentY += 10;
+                await delay(15);
+            }
+
+            // Draw margin
+            ctx.strokeStyle = 'rgba(139, 92, 246, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+
+            ctx.beginPath();
+            ctx.moveTo(lineX - 40, 0);
+            ctx.lineTo(lineX - 40, height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(lineX + 40, 0);
+            ctx.lineTo(lineX + 40, height);
+            ctx.stroke();
+
+            // Draw current sample point
+            await delay(200);
+
+            const sampleX = label === 'ai_tool' ? width * 0.25 : width * 0.75;
+            const sampleY = height / 2;
+
+            // Animate sample point coming in
+            let scale = 0;
+            const targetScale = 12;
+
+            while (scale < targetScale) {
+                ctx.clearRect(sampleX - 20, sampleY - 20, 40, 40);
+
+                // Redraw any points in that area
+                for (const point of allPoints) {
+                    if (Math.abs(point.x - sampleX) < 20 && Math.abs(point.y - sampleY) < 20) {
+                        ctx.beginPath();
+                        ctx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+                        ctx.fillStyle = point.type === 'ai' ? aiColor : normalColor;
+                        ctx.globalAlpha = 0.7;
+                        ctx.fill();
+                        ctx.globalAlpha = 1;
+                    }
+                }
+
+                // Draw sample point
+                ctx.beginPath();
+                ctx.arc(sampleX, sampleY, scale, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+                ctx.strokeStyle = label === 'ai_tool' ? aiColor : normalColor;
+                ctx.lineWidth = 3;
+                ctx.setLineDash([]);
+                ctx.stroke();
+
+                scale += 1.5;
+                await delay(30);
+            }
+
+            // Draw final state
+            ctx.beginPath();
+            ctx.arc(sampleX, sampleY, targetScale, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+            ctx.strokeStyle = label === 'ai_tool' ? aiColor : normalColor;
+            ctx.lineWidth = 3;
+            ctx.setLineDash([]);
+            ctx.stroke();
+
+            // Draw label
+            ctx.font = 'bold 10px system-ui';
+            ctx.fillStyle = '#000';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', sampleX, sampleY);
+        }
+
+        // Event listeners
+        classifyBtn.addEventListener('click', runPipeline);
+        resetBtn.addEventListener('click', resetPipeline);
+    </script>
+</body>
+</html>

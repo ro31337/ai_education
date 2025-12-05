@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Random Forest — Случайный Лес</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            color: #e6edf3;
+            min-height: 100vh;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #3fb950, #58a6ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tagline {
+            font-size: 1.2rem;
+            color: #8b949e;
+        }
+
+        /* Main Concept */
+        .main-concept {
+            background: linear-gradient(135deg, rgba(63, 185, 80, 0.1), rgba(88, 166, 255, 0.1));
+            border: 1px solid rgba(63, 185, 80, 0.3);
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .concept-visual {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .tree-icon {
+            font-size: 3rem;
+            opacity: 0.9;
+        }
+
+        .plus {
+            font-size: 2rem;
+            color: #8b949e;
+        }
+
+        .equals {
+            font-size: 2rem;
+            color: #3fb950;
+        }
+
+        .forest-icon {
+            font-size: 4rem;
+        }
+
+        .concept-text {
+            font-size: 1.1rem;
+            color: #8b949e;
+            max-width: 700px;
+            margin: 0 auto;
+            line-height: 1.7;
+        }
+
+        .concept-text strong {
+            color: #58a6ff;
+        }
+
+        /* Controls */
+        .controls-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .control-label {
+            font-size: 0.9rem;
+            color: #8b949e;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            width: 150px;
+            -webkit-appearance: none;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: linear-gradient(135deg, #3fb950, #58a6ff);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .slider-value {
+            background: rgba(63, 185, 80, 0.2);
+            color: #3fb950;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-weight: 700;
+            min-width: 45px;
+            text-align: center;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #3fb950, #2ea043);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(63, 185, 80, 0.3);
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.05);
+            color: #8b949e;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        /* Main Grid */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 1000px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Cards */
+        .card {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 15px 20px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-title {
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title .icon {
+            font-size: 1.2rem;
+        }
+
+        .card-badge {
+            background: rgba(88, 166, 255, 0.2);
+            color: #58a6ff;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        /* Canvas */
+        .canvas-container {
+            position: relative;
+            aspect-ratio: 1;
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Trees Grid */
+        .trees-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 15px;
+        }
+
+        .tree-card {
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .tree-card:hover {
+            border-color: rgba(88, 166, 255, 0.5);
+        }
+
+        .tree-card.selected {
+            border-color: #58a6ff;
+            background: rgba(88, 166, 255, 0.1);
+        }
+
+        .tree-canvas {
+            width: 100%;
+            aspect-ratio: 1;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .tree-label {
+            font-size: 0.8rem;
+            color: #8b949e;
+        }
+
+        .tree-accuracy {
+            font-size: 0.75rem;
+            color: #3fb950;
+            margin-top: 4px;
+        }
+
+        /* Voting Section */
+        .voting-section {
+            margin-top: 30px;
+        }
+
+        .voting-card {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 16px;
+            padding: 25px;
+        }
+
+        .voting-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .voting-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .voting-result {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .result-label {
+            color: #8b949e;
+        }
+
+        .result-value {
+            font-size: 1.5rem;
+            font-weight: 800;
+        }
+
+        .result-value.class-a { color: #58a6ff; }
+        .result-value.class-b { color: #f97583; }
+
+        /* Votes visualization */
+        .votes-container {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 25px;
+        }
+
+        .vote-chip {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            transition: all 0.3s;
+            animation: voteIn 0.3s ease-out;
+        }
+
+        @keyframes voteIn {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .vote-chip.class-a {
+            background: rgba(88, 166, 255, 0.2);
+            border: 2px solid #58a6ff;
+        }
+
+        .vote-chip.class-b {
+            background: rgba(249, 117, 131, 0.2);
+            border: 2px solid #f97583;
+        }
+
+        /* Vote bar */
+        .vote-bar-container {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            height: 40px;
+            display: flex;
+        }
+
+        .vote-bar {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            transition: width 0.5s ease-out;
+            min-width: 60px;
+        }
+
+        .vote-bar.class-a {
+            background: linear-gradient(90deg, #1f6feb, #58a6ff);
+        }
+
+        .vote-bar.class-b {
+            background: linear-gradient(90deg, #f97583, #f85149);
+        }
+
+        /* Steps explanation */
+        .steps-section {
+            margin-top: 40px;
+        }
+
+        .steps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .step-card {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 16px;
+            padding: 25px;
+            position: relative;
+        }
+
+        .step-number {
+            position: absolute;
+            top: -15px;
+            left: 20px;
+            width: 30px;
+            height: 30px;
+            background: linear-gradient(135deg, #3fb950, #58a6ff);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.9rem;
+        }
+
+        .step-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            margin-top: 5px;
+        }
+
+        .step-desc {
+            color: #8b949e;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .step-desc strong {
+            color: #58a6ff;
+        }
+
+        /* Test point */
+        .test-point-info {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+        }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: #8b949e;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .legend-dot.blue { background: #58a6ff; }
+        .legend-dot.red { background: #f97583; }
+        .legend-dot.green { background: #3fb950; }
+        .legend-dot.purple {
+            background: #8b5cf6;
+            width: 14px;
+            height: 14px;
+            border: 2px solid white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <h1>🌲 Random Forest</h1>
+            <p class="tagline">Случайный лес — много деревьев = точный ответ</p>
+        </header>
+
+        <!-- Main Concept -->
+        <div class="main-concept">
+            <div class="concept-visual">
+                <span class="tree-icon">🌳</span>
+                <span class="plus">+</span>
+                <span class="tree-icon">🌳</span>
+                <span class="plus">+</span>
+                <span class="tree-icon">🌳</span>
+                <span class="plus">+ ...</span>
+                <span class="equals">=</span>
+                <span class="forest-icon">🌲🌲🌲</span>
+            </div>
+            <p class="concept-text">
+                <strong>Одно дерево</strong> может ошибиться. Но если спросить <strong>много деревьев</strong>
+                и взять ответ большинства — точность резко возрастает! Каждое дерево обучается
+                на <strong>случайной подвыборке</strong> данных, поэтому ошибки разные и компенсируют друг друга.
+            </p>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls-bar">
+            <div class="control-group">
+                <span class="control-label">Деревьев:</span>
+                <div class="slider-container">
+                    <input type="range" id="numTrees" min="1" max="15" value="5" oninput="updateForest()">
+                    <span class="slider-value" id="numTreesValue">5</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <span class="control-label">Глубина:</span>
+                <div class="slider-container">
+                    <input type="range" id="maxDepth" min="1" max="5" value="3" oninput="updateForest()">
+                    <span class="slider-value" id="maxDepthValue">3</span>
+                </div>
+            </div>
+
+            <button class="btn btn-primary" onclick="generateNewData()">🎲 Новые данные</button>
+            <button class="btn btn-secondary" onclick="animateVoting()">▶️ Анимация голосования</button>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Combined Forest View -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">
+                        <span class="icon">🌲</span>
+                        Результат леса (все деревья вместе)
+                    </span>
+                    <span class="card-badge" id="forestAccuracy">Точность: 0%</span>
+                </div>
+                <div class="card-body">
+                    <div class="canvas-container">
+                        <canvas id="forestCanvas"></canvas>
+                        <div class="test-point-info">
+                            ⭐ Тестовая точка — кликни на canvas
+                        </div>
+                    </div>
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-dot blue"></div>
+                            <span>Класс A</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-dot red"></div>
+                            <span>Класс B</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-dot purple"></div>
+                            <span>Тестовая точка</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Individual Trees -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">
+                        <span class="icon">🌳</span>
+                        Отдельные деревья
+                    </span>
+                    <span class="card-badge">Кликни чтобы выбрать</span>
+                </div>
+                <div class="card-body">
+                    <div class="trees-grid" id="treesGrid"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Voting Section -->
+        <div class="voting-section">
+            <div class="voting-card">
+                <div class="voting-header">
+                    <span class="voting-title">
+                        <span>🗳️</span>
+                        Голосование деревьев для тестовой точки
+                    </span>
+                    <div class="voting-result">
+                        <span class="result-label">Итоговый класс:</span>
+                        <span class="result-value class-a" id="finalPrediction">—</span>
+                    </div>
+                </div>
+
+                <div class="votes-container" id="votesContainer">
+                    <div style="color: #8b949e;">Кликни на canvas чтобы выбрать тестовую точку</div>
+                </div>
+
+                <div class="vote-bar-container">
+                    <div class="vote-bar class-a" id="voteBarA" style="width: 50%;">
+                        <span id="voteCountA">0</span>
+                    </div>
+                    <div class="vote-bar class-b" id="voteBarB" style="width: 50%;">
+                        <span id="voteCountB">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Steps Explanation -->
+        <div class="steps-section">
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-number">1</div>
+                    <div class="step-title">Bootstrap выборка</div>
+                    <div class="step-desc">
+                        Каждое дерево получает <strong>случайную подвыборку</strong> данных
+                        (с повторениями). Это называется <strong>bagging</strong>.
+                    </div>
+                </div>
+
+                <div class="step-card">
+                    <div class="step-number">2</div>
+                    <div class="step-title">Случайные признаки</div>
+                    <div class="step-desc">
+                        При каждом разбиении дерево смотрит только на <strong>случайное подмножество</strong>
+                        признаков. Это делает деревья разными.
+                    </div>
+                </div>
+
+                <div class="step-card">
+                    <div class="step-number">3</div>
+                    <div class="step-title">Независимое обучение</div>
+                    <div class="step-desc">
+                        Каждое дерево обучается <strong>независимо</strong>. Получаются разные
+                        правила разбиения для разных деревьев.
+                    </div>
+                </div>
+
+                <div class="step-card">
+                    <div class="step-number">4</div>
+                    <div class="step-title">Голосование</div>
+                    <div class="step-desc">
+                        Для предсказания спрашиваем <strong>все деревья</strong> и берём
+                        ответ большинства. Ошибки отдельных деревьев <strong>компенсируются</strong>!
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============ STATE ============
+        let points = [];
+        let trees = [];
+        let testPoint = null;
+        let numTrees = 5;
+        let maxDepth = 3;
+        let selectedTreeIndex = null;
+
+        // Canvas
+        const forestCanvas = document.getElementById('forestCanvas');
+        const forestCtx = forestCanvas.getContext('2d');
+
+        // ============ INIT ============
+        function init() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            forestCanvas.addEventListener('click', onCanvasClick);
+
+            generateNewData();
+        }
+
+        function resizeCanvas() {
+            const container = forestCanvas.parentElement;
+            forestCanvas.width = container.clientWidth;
+            forestCanvas.height = container.clientHeight;
+            draw();
+        }
+
+        // ============ DATA GENERATION ============
+        function generateNewData() {
+            points = [];
+
+            // Generate two clusters
+            const patterns = ['clusters', 'diagonal', 'spiral'][Math.floor(Math.random() * 3)];
+
+            if (patterns === 'clusters') {
+                // Cluster A
+                for (let i = 0; i < 25; i++) {
+                    points.push({
+                        x: 0.25 + (Math.random() - 0.5) * 0.35,
+                        y: 0.3 + (Math.random() - 0.5) * 0.35,
+                        class: 'a'
+                    });
+                }
+                // Cluster B
+                for (let i = 0; i < 25; i++) {
+                    points.push({
+                        x: 0.7 + (Math.random() - 0.5) * 0.35,
+                        y: 0.7 + (Math.random() - 0.5) * 0.35,
+                        class: 'b'
+                    });
+                }
+            } else if (patterns === 'diagonal') {
+                for (let i = 0; i < 50; i++) {
+                    const x = Math.random();
+                    const y = Math.random();
+                    const noise = (Math.random() - 0.5) * 0.2;
+                    points.push({
+                        x, y,
+                        class: y > x + noise ? 'a' : 'b'
+                    });
+                }
+            } else {
+                // Spiral-ish
+                for (let i = 0; i < 30; i++) {
+                    const angle = i * 0.3;
+                    const r = 0.1 + i * 0.01;
+                    points.push({
+                        x: 0.5 + Math.cos(angle) * r + (Math.random() - 0.5) * 0.1,
+                        y: 0.5 + Math.sin(angle) * r + (Math.random() - 0.5) * 0.1,
+                        class: 'a'
+                    });
+                }
+                for (let i = 0; i < 30; i++) {
+                    const angle = i * 0.3 + Math.PI;
+                    const r = 0.1 + i * 0.01;
+                    points.push({
+                        x: 0.5 + Math.cos(angle) * r + (Math.random() - 0.5) * 0.1,
+                        y: 0.5 + Math.sin(angle) * r + (Math.random() - 0.5) * 0.1,
+                        class: 'b'
+                    });
+                }
+            }
+
+            testPoint = { x: 0.5, y: 0.5 };
+            updateForest();
+        }
+
+        // ============ DECISION TREE ============
+        class DecisionTree {
+            constructor(maxDepth = 3) {
+                this.maxDepth = maxDepth;
+                this.root = null;
+            }
+
+            train(data) {
+                this.root = this.buildTree(data, 0);
+            }
+
+            buildTree(data, depth) {
+                if (depth >= this.maxDepth || data.length < 3) {
+                    return this.createLeaf(data);
+                }
+
+                const countA = data.filter(p => p.class === 'a').length;
+                const countB = data.length - countA;
+
+                if (countA === 0 || countB === 0) {
+                    return this.createLeaf(data);
+                }
+
+                // Find best split
+                const bestSplit = this.findBestSplit(data);
+
+                if (!bestSplit) {
+                    return this.createLeaf(data);
+                }
+
+                const leftData = data.filter(p => p[bestSplit.feature] <= bestSplit.threshold);
+                const rightData = data.filter(p => p[bestSplit.feature] > bestSplit.threshold);
+
+                if (leftData.length === 0 || rightData.length === 0) {
+                    return this.createLeaf(data);
+                }
+
+                return {
+                    type: 'split',
+                    feature: bestSplit.feature,
+                    threshold: bestSplit.threshold,
+                    left: this.buildTree(leftData, depth + 1),
+                    right: this.buildTree(rightData, depth + 1)
+                };
+            }
+
+            createLeaf(data) {
+                const countA = data.filter(p => p.class === 'a').length;
+                const countB = data.length - countA;
+                return {
+                    type: 'leaf',
+                    prediction: countA >= countB ? 'a' : 'b',
+                    confidence: Math.max(countA, countB) / data.length
+                };
+            }
+
+            findBestSplit(data) {
+                let bestGini = Infinity;
+                let bestSplit = null;
+
+                // Randomly select feature (random forest style)
+                const features = Math.random() > 0.5 ? ['x'] : ['y'];
+                if (Math.random() > 0.3) features.push(features[0] === 'x' ? 'y' : 'x');
+
+                for (const feature of features) {
+                    const values = data.map(p => p[feature]).sort((a, b) => a - b);
+                    const thresholds = [];
+
+                    for (let i = 0; i < values.length - 1; i++) {
+                        if (values[i] !== values[i + 1]) {
+                            thresholds.push((values[i] + values[i + 1]) / 2);
+                        }
+                    }
+
+                    // Sample thresholds for speed
+                    const sampledThresholds = thresholds.filter(() => Math.random() > 0.5).slice(0, 10);
+
+                    for (const threshold of sampledThresholds) {
+                        const left = data.filter(p => p[feature] <= threshold);
+                        const right = data.filter(p => p[feature] > threshold);
+
+                        if (left.length === 0 || right.length === 0) continue;
+
+                        const gini = this.calculateGini(left, right, data.length);
+
+                        if (gini < bestGini) {
+                            bestGini = gini;
+                            bestSplit = { feature, threshold };
+                        }
+                    }
+                }
+
+                return bestSplit;
+            }
+
+            calculateGini(left, right, total) {
+                const giniLeft = this.giniImpurity(left);
+                const giniRight = this.giniImpurity(right);
+                return (left.length / total) * giniLeft + (right.length / total) * giniRight;
+            }
+
+            giniImpurity(data) {
+                if (data.length === 0) return 0;
+                const countA = data.filter(p => p.class === 'a').length;
+                const pA = countA / data.length;
+                const pB = 1 - pA;
+                return 1 - pA * pA - pB * pB;
+            }
+
+            predict(point) {
+                return this.predictNode(this.root, point);
+            }
+
+            predictNode(node, point) {
+                if (node.type === 'leaf') {
+                    return node.prediction;
+                }
+
+                if (point[node.feature] <= node.threshold) {
+                    return this.predictNode(node.left, point);
+                } else {
+                    return this.predictNode(node.right, point);
+                }
+            }
+
+            getRegions(bounds = { x1: 0, y1: 0, x2: 1, y2: 1 }) {
+                const regions = [];
+                this.collectRegions(this.root, bounds, regions);
+                return regions;
+            }
+
+            collectRegions(node, bounds, regions) {
+                if (node.type === 'leaf') {
+                    regions.push({
+                        bounds: { ...bounds },
+                        prediction: node.prediction,
+                        confidence: node.confidence
+                    });
+                    return;
+                }
+
+                const { feature, threshold } = node;
+
+                if (feature === 'x') {
+                    this.collectRegions(node.left, { ...bounds, x2: threshold }, regions);
+                    this.collectRegions(node.right, { ...bounds, x1: threshold }, regions);
+                } else {
+                    this.collectRegions(node.left, { ...bounds, y2: threshold }, regions);
+                    this.collectRegions(node.right, { ...bounds, y1: threshold }, regions);
+                }
+            }
+        }
+
+        // ============ RANDOM FOREST ============
+        function updateForest() {
+            numTrees = parseInt(document.getElementById('numTrees').value);
+            maxDepth = parseInt(document.getElementById('maxDepth').value);
+
+            document.getElementById('numTreesValue').textContent = numTrees;
+            document.getElementById('maxDepthValue').textContent = maxDepth;
+
+            // Train trees with bootstrap samples
+            trees = [];
+            for (let i = 0; i < numTrees; i++) {
+                const bootstrapSample = [];
+                for (let j = 0; j < points.length; j++) {
+                    bootstrapSample.push(points[Math.floor(Math.random() * points.length)]);
+                }
+
+                const tree = new DecisionTree(maxDepth);
+                tree.train(bootstrapSample);
+                tree.bootstrapSample = bootstrapSample;
+                trees.push(tree);
+            }
+
+            // Calculate forest accuracy
+            let correct = 0;
+            points.forEach(p => {
+                const prediction = predictForest(p);
+                if (prediction === p.class) correct++;
+            });
+            const accuracy = (correct / points.length * 100).toFixed(0);
+            document.getElementById('forestAccuracy').textContent = `Точность: ${accuracy}%`;
+
+            renderTreesGrid();
+            draw();
+            updateVoting();
+        }
+
+        function predictForest(point) {
+            let votesA = 0, votesB = 0;
+            trees.forEach(tree => {
+                const pred = tree.predict(point);
+                if (pred === 'a') votesA++;
+                else votesB++;
+            });
+            return votesA >= votesB ? 'a' : 'b';
+        }
+
+        function getVotes(point) {
+            return trees.map(tree => tree.predict(point));
+        }
+
+        // ============ RENDERING ============
+        function draw() {
+            const w = forestCanvas.width;
+            const h = forestCanvas.height;
+
+            // Clear
+            forestCtx.fillStyle = '#0d1117';
+            forestCtx.fillRect(0, 0, w, h);
+
+            // Draw decision regions (heatmap of forest votes)
+            const resolution = 4;
+            for (let px = 0; px < w; px += resolution) {
+                for (let py = 0; py < h; py += resolution) {
+                    const x = px / w;
+                    const y = py / h;
+
+                    let votesA = 0;
+                    trees.forEach(tree => {
+                        if (tree.predict({ x, y }) === 'a') votesA++;
+                    });
+
+                    const ratio = votesA / trees.length;
+                    const r = Math.round(249 * (1 - ratio) + 88 * ratio);
+                    const g = Math.round(117 * (1 - ratio) + 166 * ratio);
+                    const b = Math.round(131 * (1 - ratio) + 255 * ratio);
+
+                    forestCtx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.3)`;
+                    forestCtx.fillRect(px, py, resolution, resolution);
+                }
+            }
+
+            // Draw points
+            points.forEach(p => {
+                const x = p.x * w;
+                const y = p.y * h;
+
+                forestCtx.beginPath();
+                forestCtx.arc(x, y, 6, 0, Math.PI * 2);
+                forestCtx.fillStyle = p.class === 'a' ? '#58a6ff' : '#f97583';
+                forestCtx.fill();
+                forestCtx.strokeStyle = 'rgba(255,255,255,0.5)';
+                forestCtx.lineWidth = 1;
+                forestCtx.stroke();
+            });
+
+            // Draw test point
+            if (testPoint) {
+                const x = testPoint.x * w;
+                const y = testPoint.y * h;
+
+                forestCtx.beginPath();
+                forestCtx.arc(x, y, 12, 0, Math.PI * 2);
+                forestCtx.fillStyle = '#8b5cf6';
+                forestCtx.fill();
+                forestCtx.strokeStyle = 'white';
+                forestCtx.lineWidth = 3;
+                forestCtx.stroke();
+
+                // Star
+                forestCtx.fillStyle = 'white';
+                forestCtx.font = '12px sans-serif';
+                forestCtx.textAlign = 'center';
+                forestCtx.textBaseline = 'middle';
+                forestCtx.fillText('★', x, y);
+            }
+        }
+
+        function renderTreesGrid() {
+            const grid = document.getElementById('treesGrid');
+            grid.innerHTML = '';
+
+            trees.forEach((tree, i) => {
+                const card = document.createElement('div');
+                card.className = `tree-card ${i === selectedTreeIndex ? 'selected' : ''}`;
+                card.onclick = () => selectTree(i);
+
+                // Calculate tree accuracy
+                let correct = 0;
+                points.forEach(p => {
+                    if (tree.predict(p) === p.class) correct++;
+                });
+                const accuracy = (correct / points.length * 100).toFixed(0);
+
+                card.innerHTML = `
+                    <canvas class="tree-canvas" id="treeCanvas${i}"></canvas>
+                    <div class="tree-label">Дерево ${i + 1}</div>
+                    <div class="tree-accuracy">${accuracy}% точность</div>
+                `;
+
+                grid.appendChild(card);
+
+                // Render tree decision regions
+                setTimeout(() => renderTreeCanvas(i), 0);
+            });
+        }
+
+        function renderTreeCanvas(index) {
+            const canvas = document.getElementById(`treeCanvas${index}`);
+            if (!canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Draw regions
+            const regions = trees[index].getRegions();
+            regions.forEach(region => {
+                const { bounds, prediction, confidence } = region;
+                const x = bounds.x1 * w;
+                const y = bounds.y1 * h;
+                const rw = (bounds.x2 - bounds.x1) * w;
+                const rh = (bounds.y2 - bounds.y1) * h;
+
+                const alpha = 0.3 + confidence * 0.4;
+                ctx.fillStyle = prediction === 'a'
+                    ? `rgba(88, 166, 255, ${alpha})`
+                    : `rgba(249, 117, 131, ${alpha})`;
+                ctx.fillRect(x, y, rw, rh);
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+                ctx.strokeRect(x, y, rw, rh);
+            });
+
+            // Draw points (smaller)
+            points.forEach(p => {
+                const x = p.x * w;
+                const y = p.y * h;
+
+                ctx.beginPath();
+                ctx.arc(x, y, 2, 0, Math.PI * 2);
+                ctx.fillStyle = p.class === 'a' ? '#58a6ff' : '#f97583';
+                ctx.fill();
+            });
+
+            // Draw test point
+            if (testPoint) {
+                ctx.beginPath();
+                ctx.arc(testPoint.x * w, testPoint.y * h, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#8b5cf6';
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        function selectTree(index) {
+            selectedTreeIndex = index;
+            renderTreesGrid();
+        }
+
+        // ============ VOTING ============
+        function updateVoting() {
+            if (!testPoint) return;
+
+            const votes = getVotes(testPoint);
+            const votesA = votes.filter(v => v === 'a').length;
+            const votesB = votes.length - votesA;
+
+            // Render vote chips
+            const container = document.getElementById('votesContainer');
+            container.innerHTML = votes.map((v, i) => `
+                <div class="vote-chip class-${v}" title="Дерево ${i + 1}">
+                    ${v === 'a' ? '🔵' : '🔴'}
+                </div>
+            `).join('');
+
+            // Update bar
+            const total = votesA + votesB;
+            const pctA = (votesA / total * 100).toFixed(0);
+            const pctB = (votesB / total * 100).toFixed(0);
+
+            document.getElementById('voteBarA').style.width = `${pctA}%`;
+            document.getElementById('voteBarB').style.width = `${pctB}%`;
+            document.getElementById('voteCountA').textContent = `${votesA} (${pctA}%)`;
+            document.getElementById('voteCountB').textContent = `${votesB} (${pctB}%)`;
+
+            // Final prediction
+            const final = votesA >= votesB ? 'a' : 'b';
+            const finalEl = document.getElementById('finalPrediction');
+            finalEl.textContent = final === 'a' ? 'Класс A 🔵' : 'Класс B 🔴';
+            finalEl.className = `result-value class-${final}`;
+        }
+
+        async function animateVoting() {
+            if (!testPoint) return;
+
+            const votes = getVotes(testPoint);
+            const container = document.getElementById('votesContainer');
+            container.innerHTML = '';
+
+            for (let i = 0; i < votes.length; i++) {
+                const v = votes[i];
+                const chip = document.createElement('div');
+                chip.className = `vote-chip class-${v}`;
+                chip.title = `Дерево ${i + 1}`;
+                chip.innerHTML = v === 'a' ? '🔵' : '🔴';
+                container.appendChild(chip);
+
+                // Update bar progressively
+                const votesA = votes.slice(0, i + 1).filter(x => x === 'a').length;
+                const votesB = i + 1 - votesA;
+                const pctA = (votesA / (i + 1) * 100).toFixed(0);
+                const pctB = (votesB / (i + 1) * 100).toFixed(0);
+
+                document.getElementById('voteBarA').style.width = `${pctA}%`;
+                document.getElementById('voteBarB').style.width = `${pctB}%`;
+                document.getElementById('voteCountA').textContent = `${votesA} (${pctA}%)`;
+                document.getElementById('voteCountB').textContent = `${votesB} (${pctB}%)`;
+
+                await new Promise(r => setTimeout(r, 200));
+            }
+
+            // Final
+            const votesA = votes.filter(v => v === 'a').length;
+            const final = votesA >= votes.length / 2 ? 'a' : 'b';
+            const finalEl = document.getElementById('finalPrediction');
+            finalEl.textContent = final === 'a' ? 'Класс A 🔵' : 'Класс B 🔴';
+            finalEl.className = `result-value class-${final}`;
+        }
+
+        // ============ INTERACTION ============
+        function onCanvasClick(e) {
+            const rect = forestCanvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / forestCanvas.width;
+            const y = (e.clientY - rect.top) / forestCanvas.height;
+
+            testPoint = { x, y };
+            draw();
+            renderTreesGrid();
+            updateVoting();
+        }
+
+        // ============ START ============
+        init();
+    </script>
+</body>
+</html>
